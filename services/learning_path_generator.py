@@ -147,23 +147,45 @@ class LearningPathGenerator:
     
     @staticmethod
     def _save_learning_path(user_id, learning_path):
-        """Save learning path to database."""
+        """Save learning path to database while preserving completed skills."""
         db = get_db()
+        uid = str(user_id)
         now = datetime.utcnow().isoformat()
-        
+
         try:
-            # Clear existing learning paths
-            db.execute('DELETE FROM learning_paths WHERE user_id = ?', (user_id,))
-            
+            existing = {
+                r['skill_area']: (r['completed'], r['completed_at'], r['started_at'])
+                for r in db.execute(
+                    'SELECT skill_area, completed, completed_at, started_at FROM learning_paths WHERE user_id = ?',
+                    (uid,)
+                ).fetchall()
+            }
+
             for item in learning_path:
+                skill_area = item.get('skill_area')
+                if not skill_area:
+                    continue
+                prev_comp, prev_comp_at, prev_start_at = existing.get(skill_area, (0, None, None))
                 db.execute('''
                     INSERT INTO learning_paths
                     (user_id, skill_area, priority, skill_category, skill_description,
-                     why_matters, learning_order, estimated_weeks, resources, created_at, updated_at)
-                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                     why_matters, learning_order, estimated_weeks, resources,
+                     completed, started_at, completed_at, created_at, updated_at)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    ON CONFLICT(user_id, skill_area) DO UPDATE SET
+                        priority = excluded.priority,
+                        skill_category = excluded.skill_category,
+                        skill_description = excluded.skill_description,
+                        why_matters = excluded.why_matters,
+                        learning_order = excluded.learning_order,
+                        estimated_weeks = excluded.estimated_weeks,
+                        resources = excluded.resources,
+                        completed = MAX(learning_paths.completed, excluded.completed),
+                        completed_at = COALESCE(learning_paths.completed_at, excluded.completed_at),
+                        updated_at = excluded.updated_at
                 ''', (
-                    user_id,
-                    item.get('skill_area'),
+                    uid,
+                    skill_area,
                     item.get('priority'),
                     item.get('skill_category'),
                     item.get('skill_description'),
@@ -171,10 +193,13 @@ class LearningPathGenerator:
                     item.get('learning_order'),
                     item.get('estimated_weeks'),
                     json.dumps(item.get('resources', {})),
+                    prev_comp,
+                    prev_start_at,
+                    prev_comp_at,
                     now,
                     now
                 ))
-            
+
             db.commit()
         except Exception as e:
             print(f"Error saving learning path: {e}")
@@ -189,13 +214,13 @@ class LearningPathGenerator:
                 '''SELECT * FROM learning_paths 
                    WHERE user_id = ? 
                    ORDER BY learning_order ASC''',
-                (user_id,)
+                (str(user_id),)
             ).fetchall()
             
             if results:
                 return [LearningPathGenerator._format_path_item(row) for row in results]
             return None
-        except:
+        except Exception:
             return None
     
     @staticmethod
@@ -210,7 +235,7 @@ class LearningPathGenerator:
             'order': row['learning_order'],
             'weeks': row['estimated_weeks'],
             'resources': json.loads(row['resources']) if row['resources'] else {},
-            'completed': row['completed'],
+            'completed': bool(row['completed']),
             'progress_text': f"Step {row['learning_order']} • {row['estimated_weeks']} weeks"
         }
     
@@ -219,17 +244,16 @@ class LearningPathGenerator:
         """Mark a skill as completed."""
         db = get_db()
         now = datetime.utcnow().isoformat()
-        
         try:
-            db.execute('''
+            cur = db.execute('''
                 UPDATE learning_paths
                 SET completed = 1, completed_at = ?, updated_at = ?
                 WHERE user_id = ? AND skill_area = ?
-            ''', (now, now, user_id, skill_area))
-            
+            ''', (now, now, str(user_id), skill_area))
             db.commit()
-            return True
-        except:
+            return cur.rowcount > 0
+        except Exception:
+            db.rollback()
             return False
     
     @staticmethod
@@ -239,7 +263,7 @@ class LearningPathGenerator:
         try:
             all_items = db.execute(
                 'SELECT * FROM learning_paths WHERE user_id = ? ORDER BY learning_order',
-                (user_id,)
+                (str(user_id),)
             ).fetchall()
             
             if not all_items:

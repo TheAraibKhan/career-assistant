@@ -77,28 +77,55 @@ class StudentProfileService:
     
     @staticmethod
     def get_profile(user_id):
-        """Retrieve student profile."""
+        """Retrieve student profile, falling back to workspace user_profiles when needed."""
         db = get_db()
+        uid = str(user_id)
         try:
             profile = db.execute(
                 'SELECT * FROM student_profiles WHERE user_id = ?',
-                (user_id,)
+                (uid,)
             ).fetchone()
             
             if profile:
+                interests = json.loads(profile['interests']) if profile['interests'] else []
+                current_skills = json.loads(profile['current_skills']) if profile['current_skills'] else []
+                if interests or current_skills or profile['career_goals']:
+                    return {
+                        'user_id': profile['user_id'],
+                        'education_level': profile['education_level'],
+                        'interests': interests,
+                        'current_skills': current_skills,
+                        'career_goals': profile['career_goals'],
+                        'experience_level': profile['experience_level'],
+                        'confusion_areas': json.loads(profile['confusion_areas']) if profile['confusion_areas'] else [],
+                        'learning_style': profile['learning_style'],
+                        'available_hours_per_week': profile['available_hours_per_week'],
+                        'target_timeline_months': profile['target_timeline_months'],
+                        'created_at': profile['created_at'],
+                        'updated_at': profile['updated_at'],
+                    }
+
+            # Fallback to unified workspace user_profiles
+            up = db.execute(
+                'SELECT * FROM user_profiles WHERE user_id = ?',
+                (uid,)
+            ).fetchone()
+            if up:
+                phase_map = {'pre-college': 'high-school', 'college': 'bachelors', 'post-college': 'bachelors'}
+                exp_map = {'pre-college': 'beginner', 'college': 'beginner', 'post-college': 'intermediate'}
                 return {
-                    'user_id': profile['user_id'],
-                    'education_level': profile['education_level'],
-                    'interests': json.loads(profile['interests']) if profile['interests'] else [],
-                    'current_skills': json.loads(profile['current_skills']) if profile['current_skills'] else [],
-                    'career_goals': profile['career_goals'],
-                    'experience_level': profile['experience_level'],
-                    'confusion_areas': json.loads(profile['confusion_areas']) if profile['confusion_areas'] else [],
-                    'learning_style': profile['learning_style'],
-                    'available_hours_per_week': profile['available_hours_per_week'],
-                    'target_timeline_months': profile['target_timeline_months'],
-                    'created_at': profile['created_at'],
-                    'updated_at': profile['updated_at'],
+                    'user_id': uid,
+                    'education_level': phase_map.get(up['phase'] or 'college', 'bachelors'),
+                    'interests': json.loads(up['interests'] or '[]'),
+                    'current_skills': json.loads(up['skills'] or '[]'),
+                    'career_goals': (json.loads(up['goals'] or '[]') or ['software engineering'])[0],
+                    'experience_level': exp_map.get(up['phase'] or 'college', 'beginner'),
+                    'confusion_areas': [],
+                    'learning_style': 'hands-on',
+                    'available_hours_per_week': max(5, int(up['daily_time'] or 1) * 5),
+                    'target_timeline_months': 6,
+                    'created_at': up['created_at'],
+                    'updated_at': up['updated_at'],
                 }
             return None
         except Exception as e:
@@ -107,15 +134,16 @@ class StudentProfileService:
     
     @staticmethod
     def has_profile(user_id):
-        """Check if student has a profile."""
+        """Check if student has a profile in either guidance or workspace tables."""
         db = get_db()
+        uid = str(user_id)
         try:
-            result = db.execute(
-                'SELECT id FROM student_profiles WHERE user_id = ?',
-                (user_id,)
-            ).fetchone()
-            return result is not None
-        except:
+            r1 = db.execute('SELECT id FROM student_profiles WHERE user_id = ?', (uid,)).fetchone()
+            if r1 is not None:
+                return True
+            r2 = db.execute('SELECT id FROM user_profiles WHERE user_id = ?', (uid,)).fetchone()
+            return r2 is not None
+        except Exception:
             return False
     
     @staticmethod

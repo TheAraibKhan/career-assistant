@@ -1,323 +1,197 @@
-"""
-Resume Builder Routes - API endpoints for resume building and management
-"""
-
-from flask import Blueprint, request, jsonify, send_file, session, redirect
-from services.resume_builder_service import (
-    ResumeBuilder, 
-    ResumeFieldValidator, 
-    ResumePDFGenerator,
-    RESUME_TEMPLATES
-)
+"""Resume Builder routes - Interactive builder with SQLite draft persistence and real PDF/HTML/TXT export."""
 import json
+import secrets
 from datetime import datetime
-from functools import wraps
+from io import BytesIO
+from flask import Blueprint, render_template, request, jsonify, Response, send_file, redirect, url_for
+from services.resume_builder_service import (
+    ResumeBuilder, ResumeFieldValidator, ResumePDFGenerator, RESUME_TEMPLATES
+)
+from services.auth_service import login_required, get_authenticated_user_id, get_user_by_id, get_safe_user_dict
+from database.db import get_db
 
-resume_builder_bp = Blueprint('resume_builder', __name__)
-
-
-def login_required(f):
-    """Simple login check decorator."""
-    @wraps(f)
-    def decorated(*args, **kwargs):
-        if 'user_id' not in session:
-            return jsonify({'success': False, 'error': 'Unauthorized'}), 401
-        return f(*args, **kwargs)
-    return decorated
+resume_builder_bp = Blueprint('resume_builder', __name__, url_prefix='/app/resume-builder')
 
 
-@resume_builder_bp.route('/api/resume/templates', methods=['GET'])
-def get_templates():
-    """Get available resume templates."""
-    try:
-        templates = ResumeBuilder.get_templates()
-        return jsonify({
-            'success': True,
-            'templates': templates
-        }), 200
-    except Exception as e:
-        return jsonify({
-            'success': False,
-            'error': str(e)
-        }), 500
+def _load_drafts(user_id):
+    db = get_db()
+    rows = db.execute(
+        'SELECT id, title, template_id, data_json, created_at, updated_at FROM resume_drafts WHERE user_id = ? ORDER BY updated_at DESC LIMIT 10',
+        (str(user_id),)
+    ).fetchall()
+    drafts = []
+    for r in rows:
+        try:
+            parsed = json.loads(r['data_json'] or '{}')
+        except Exception:
+            parsed = {}
+        drafts.append({
+            'id': r['id'],
+            'title': r['title'],
+            'template_id': r['template_id'],
+            'data': parsed,
+            'updated_at': r['updated_at'],
+        })
+    return drafts
 
 
-@resume_builder_bp.route('/api/resume/create', methods=['POST'])
+@resume_builder_bp.route('', methods=['GET'])
+@resume_builder_bp.route('/', methods=['GET'])
 @login_required
-def create_resume():
-    """Create a new resume draft."""
-    try:
-        data = request.get_json()
-        template_id = data.get('template_id', 'clean')
-        
-        resume = ResumeBuilder.create_draft(
-            user_id=str(session.get('user_id')),
-            template_id=template_id
+def builder():
+    user_id = get_authenticated_user_id()
+    user_row = get_user_by_id(user_id)
+    user_dict = get_safe_user_dict(user_row) or {}
+    profile_user = user_dict  # distinct name avoids UnboundLocalError with resume personal dict
+
+    drafts = _load_drafts(user_id)
+    requested_id = request.args.get('draft')
+    active_draft = None
+    if requested_id:
+        active_draft = next((d for d in drafts if d['id'] == requested_id), None)
+    if active_draft is None and drafts:
+        active_draft = drafts[0]
+    if active_draft is None:
+        active_draft = ResumeBuilder.create_draft(str(user_id), 'clean')
+        active_draft['data']['personal']['full_name'] = profile_user.get('full_name', '')
+        active_draft['data']['personal']['email'] = profile_user.get('email', '')
+        if profile_user.get('career_interest'):
+            active_draft['data']['summary'] = f"Aspiring {profile_user['career_interest']} focused on building reliable, measurable work."
+
+    return render_template(
+        'career_ai/resume_builder.html',
+        templates=ResumeBuilder.get_templates(),
+        resume_templates=RESUME_TEMPLATES,
+        draft=active_draft,
+        drafts=drafts,
+        prefill_user=profile_user,
+    )
+
+
+@resume_builder_bp.route('/validate', methods=['POST'])
+@login_required
+def validate_resume():
+    body = request.get_json(silent=True) or {}
+    resume_data = body.get('resume_data', body)
+    validation = ResumeBuilder.validate_resume_data(resume_data)
+    preview_html = ResumeBuilder.export_to_html(resume_data, body.get('template_id', 'clean'))
+    suggestions = ResumeBuilder.get_resume_suggestions(resume_data, body.get('phase', 'college'))
+    return jsonify({
+        'success': True,
+        'validation': validation,
+        'preview_html': preview_html,
+        'suggestions': suggestions,
+    })
+
+
+@resume_builder_bp.route('/validate-field', methods=['POST'])
+@login_required
+def validate_field():
+    body = request.get_json(silent=True) or {}
+    field_type = body.get('field_type', '')
+    data = body.get('data', {})
+
+    if field_type == 'education':
+        result = ResumeFieldValidator.validate_education(data)
+    elif field_type == 'experience':
+        result = ResumeFieldValidator.validate_experience(data)
+    elif field_type == 'project':
+        result = ResumeFieldValidator.validate_project(data)
+    elif field_type == 'skills':
+        skills = data if isinstance(data, list) else data.get('skills', [])
+        result = ResumeFieldValidator.validate_skills(skills)
+    else:
+        return jsonify({'success': False, 'error': f'Unknown field_type: {field_type}'}), 400
+
+    return jsonify({'success': True, 'validation': result})
+
+
+@resume_builder_bp.route('/save', methods=['POST'])
+@login_required
+def save_draft():
+    user_id = str(get_authenticated_user_id())
+    body = request.get_json(silent=True) or {}
+    resume_data = body.get('data') or body.get('resume_data') or {}
+    title = str(body.get('title') or 'Untitled Resume').strip()[:120]
+    template_id = body.get('template_id', 'clean')
+    if template_id not in RESUME_TEMPLATES:
+        template_id = 'clean'
+    draft_id = str(body.get('id') or '').strip()
+
+    db = get_db()
+    now = datetime.utcnow().isoformat()
+    if not draft_id or draft_id.startswith('resume_'):
+        draft_id = f"draft_{secrets.token_hex(6)}"
+
+    existing = db.execute('SELECT id FROM resume_drafts WHERE id = ? AND user_id = ?', (draft_id, user_id)).fetchone()
+    if existing:
+        db.execute(
+            'UPDATE resume_drafts SET title = ?, template_id = ?, data_json = ?, updated_at = ? WHERE id = ? AND user_id = ?',
+            (title, template_id, json.dumps(resume_data), now, draft_id, user_id)
         )
-        
-        # TODO: Save to database
-        # db_service.save_resume_draft(resume)
-        
-        return jsonify({
-            'success': True,
-            'resume': resume
-        }), 201
-    except Exception as e:
-        return jsonify({
-            'success': False,
-            'error': str(e)
-        }), 500
-
-
-@resume_builder_bp.route('/api/resume/<resume_id>/update', methods=['PUT'])
-@login_required
-def update_resume(resume_id):
-    """Update resume content."""
-    try:
-        data = request.get_json()
-        
-        # TODO: Fetch from database
-        # resume = db_service.get_resume(session.get('user_id'), resume_id)
-        
-        # Update specific section
-        section = data.get('section')  # 'personal', 'education', 'experience', etc.
-        
-        if section == 'personal':
-            # TODO: Update personal info
-            pass
-        elif section == 'education':
-            # Validate education
-            validation = ResumeFieldValidator.validate_education(data.get('data', {}))
-            if not validation['valid']:
-                return jsonify({
-                    'success': False,
-                    'errors': validation['errors']
-                }), 400
-        elif section == 'experience':
-            # Validate experience
-            validation = ResumeFieldValidator.validate_experience(data.get('data', {}))
-            if not validation['valid']:
-                return jsonify({
-                    'success': False,
-                    'errors': validation['errors']
-                }), 400
-        elif section == 'projects':
-            # Validate project
-            validation = ResumeFieldValidator.validate_project(data.get('data', {}))
-            if not validation['valid']:
-                return jsonify({
-                    'success': False,
-                    'errors': validation['errors']
-                }), 400
-        elif section == 'skills':
-            # Validate skills
-            validation = ResumeFieldValidator.validate_skills(data.get('data', []))
-            if not validation['valid']:
-                return jsonify({
-                    'success': False,
-                    'errors': validation['errors']
-                }), 400
-        
-        # TODO: Save to database
-        # db_service.update_resume(resume)
-        
-        return jsonify({
-            'success': True,
-            'message': f'{section} updated successfully',
-            'suggestions': validation.get('suggestions', []) if section != 'personal' else []
-        }), 200
-    except Exception as e:
-        return jsonify({
-            'success': False,
-            'error': str(e)
-        }), 500
-
-
-@resume_builder_bp.route('/api/resume/<resume_id>/validate', methods=['POST'])
-@login_required
-def validate_resume(resume_id):
-    """Validate entire resume."""
-    try:
-        data = request.get_json()
-        resume_data = data.get('resume_data', {})
-        
-        validation = ResumeBuilder.validate_resume_data(resume_data)
-        
-        return jsonify({
-            'success': True,
-            'validation': validation
-        }), 200
-    except Exception as e:
-        return jsonify({
-            'success': False,
-            'error': str(e)
-        }), 500
-
-
-@resume_builder_bp.route('/api/resume/<resume_id>/preview', methods=['POST'])
-@login_required
-def preview_resume(resume_id):
-    """Generate HTML preview of resume."""
-    try:
-        data = request.get_json()
-        resume_data = data.get('resume_data', {})
-        template_id = data.get('template_id', 'clean')
-        
-        html = ResumeBuilder.export_to_html(resume_data, template_id)
-        
-        return jsonify({
-            'success': True,
-            'html': html
-        }), 200
-    except Exception as e:
-        return jsonify({
-            'success': False,
-            'error': str(e)
-        }), 500
-
-
-@resume_builder_bp.route('/api/resume/<resume_id>/export/pdf', methods=['POST'])
-@login_required
-def export_pdf(resume_id):
-    """Export resume as PDF."""
-    try:
-        data = request.get_json()
-        resume_data = data.get('resume_data', {})
-        template_id = data.get('template_id', 'clean')
-        
-        pdf = ResumePDFGenerator.generate_pdf(resume_data, template_id)
-        
-        filename = ResumeBuilder.export_to_pdf_filename(
-            resume_data.get('personal', {}).get('full_name', 'Resume')
+    else:
+        db.execute(
+            'INSERT INTO resume_drafts (id, user_id, title, template_id, data_json, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
+            (draft_id, user_id, title, template_id, json.dumps(resume_data), now, now)
         )
-        
+    db.commit()
+    return jsonify({'success': True, 'id': draft_id, 'title': title, 'updated_at': now})
+
+
+@resume_builder_bp.route('/delete/<draft_id>', methods=['POST'])
+@login_required
+def delete_draft(draft_id):
+    user_id = str(get_authenticated_user_id())
+    db = get_db()
+    db.execute('DELETE FROM resume_drafts WHERE id = ? AND user_id = ?', (draft_id, user_id))
+    db.commit()
+    return jsonify({'success': True})
+
+
+@resume_builder_bp.route('/export', methods=['POST'])
+@login_required
+def export_resume():
+    body = request.get_json(silent=True) or {}
+    resume_data = body.get('data') or body.get('resume_data') or {}
+    fmt = str(body.get('format', 'txt')).lower()
+    template_id = body.get('template_id', 'clean')
+    full_name = (resume_data.get('personal') or {}).get('full_name', 'Resume')
+
+    if fmt == 'html':
+        html_doc = ResumeBuilder.export_to_html(resume_data, template_id)
+        return Response(
+            html_doc,
+            mimetype='text/html',
+            headers={'Content-Disposition': 'attachment; filename="resume.html"'}
+        )
+    elif fmt == 'pdf':
+        pdf_buf = ResumePDFGenerator.generate_pdf(resume_data, template_id)
         return send_file(
-            pdf,
+            pdf_buf,
             mimetype='application/pdf',
             as_attachment=True,
-            download_name=filename
+            download_name=ResumeBuilder.export_to_pdf_filename(full_name),
         )
-    except Exception as e:
-        return jsonify({
-            'success': False,
-            'error': str(e)
-        }), 500
+    else:
+        txt = ResumeBuilder.export_to_text(resume_data)
+        return Response(
+            txt,
+            mimetype='text/plain; charset=utf-8',
+            headers={'Content-Disposition': 'attachment; filename="resume.txt"'}
+        )
 
 
-@resume_builder_bp.route('/api/resume/<resume_id>/suggestions', methods=['GET'])
+@resume_builder_bp.route('/export/pdf', methods=['POST'])
 @login_required
-def get_suggestions(resume_id):
-    """Get AI suggestions to improve resume."""
-    try:
-        # TODO: Fetch resume from database
-        # resume_data = db_service.get_resume(session.get('user_id'), resume_id)
-        
-        user_phase = request.args.get('phase', 'professional')  # college, internship, professional
-        
-        suggestions = ResumeBuilder.get_resume_suggestions(
-            resume_data={},  # TODO: Use actual resume_data from DB
-            user_phase=user_phase
-        )
-        
-        return jsonify({
-            'success': True,
-            'suggestions': suggestions
-        }), 200
-    except Exception as e:
-        return jsonify({
-            'success': False,
-            'error': str(e)
-        }), 500
-
-
-@resume_builder_bp.route('/api/resume/field-validator/education', methods=['POST'])
-def validate_education_field():
-    """Validate education field with suggestions."""
-    try:
-        data = request.get_json()
-        validation = ResumeFieldValidator.validate_education(data)
-        
-        return jsonify({
-            'success': True,
-            'validation': validation
-        }), 200
-    except Exception as e:
-        return jsonify({
-            'success': False,
-            'error': str(e)
-        }), 500
-
-
-@resume_builder_bp.route('/api/resume/field-validator/experience', methods=['POST'])
-def validate_experience_field():
-    """Validate experience field with suggestions."""
-    try:
-        data = request.get_json()
-        validation = ResumeFieldValidator.validate_experience(data)
-        
-        return jsonify({
-            'success': True,
-            'validation': validation
-        }), 200
-    except Exception as e:
-        return jsonify({
-            'success': False,
-            'error': str(e)
-        }), 500
-
-
-@resume_builder_bp.route('/api/resume/field-validator/project', methods=['POST'])
-def validate_project_field():
-    """Validate project field with suggestions."""
-    try:
-        data = request.get_json()
-        validation = ResumeFieldValidator.validate_project(data)
-        
-        return jsonify({
-            'success': True,
-            'validation': validation
-        }), 200
-    except Exception as e:
-        return jsonify({
-            'success': False,
-            'error': str(e)
-        }), 500
-
-
-@resume_builder_bp.route('/api/resume/field-validator/skills', methods=['POST'])
-def validate_skills_field():
-    """Validate skills field with suggestions."""
-    try:
-        data = request.get_json()
-        skills = data.get('skills', [])
-        validation = ResumeFieldValidator.validate_skills(skills)
-        
-        return jsonify({
-            'success': True,
-            'validation': validation
-        }), 200
-    except Exception as e:
-        return jsonify({
-            'success': False,
-            'error': str(e)
-        }), 500
-
-
-@resume_builder_bp.route('/api/resume/action-verbs', methods=['GET'])
-def get_action_verbs():
-    """Get action verbs for resume writing."""
-    try:
-        action_verbs = ResumeFieldValidator.ACTION_VERBS
-        
-        return jsonify({
-            'success': True,
-            'action_verbs': [
-                {'verb': verb, 'category': category}
-                for verb, category in action_verbs
-            ]
-        }), 200
-    except Exception as e:
-        return jsonify({
-            'success': False,
-            'error': str(e)
-        }), 500
+def export_pdf():
+    body = request.get_json(silent=True) or {}
+    resume_data = body.get('data') or body.get('resume_data') or {}
+    template_id = body.get('template_id', 'clean')
+    full_name = (resume_data.get('personal') or {}).get('full_name', 'Resume')
+    pdf_buf = ResumePDFGenerator.generate_pdf(resume_data, template_id)
+    return send_file(
+        pdf_buf,
+        mimetype='application/pdf',
+        as_attachment=True,
+        download_name=ResumeBuilder.export_to_pdf_filename(full_name),
+    )

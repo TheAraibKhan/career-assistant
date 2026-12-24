@@ -1,1267 +1,324 @@
-{% extends "base.html" %} {% block title %}Resume Builder | Smart Career
-Assistant{% endblock %} {% block content %}
-<div class="resume-builder-container">
-  <div class="builder-header">
-    <h1>📄 Resume Builder</h1>
-    <p>Create a professional resume with templates and AI suggestions</p>
+{% extends 'workspace_base.html' %}
+{% from 'partials/icons.html' import icon %}
+
+{% block title %}Resume Builder — Career Assistant{% endblock %}
+{% block topbar_title %}Resume Builder{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1>Resume Builder</h1>
+    <p>Build a clean single-column ATS resume with live preview, saved drafts, and real PDF, HTML, and TXT downloads.</p>
   </div>
-
-  <div class="builder-layout">
-    <!-- Left Panel: Form -->
-    <div class="builder-form-panel">
-      <!-- Step 1: Template Selection -->
-      <div class="builder-section" id="template-section">
-        <div class="section-header">
-          <h2>1. Choose Template</h2>
-          <span class="step-badge">Step 1</span>
-        </div>
-
-        <div class="templates-grid" id="templates-grid">
-          <!-- Populated by JavaScript -->
-        </div>
-      </div>
-
-      <!-- Step 2: Personal Information -->
-      <div class="builder-section" id="personal-info-section">
-        <div class="section-header">
-          <h2>2. Personal Information</h2>
-          <span class="step-badge">Step 2</span>
-        </div>
-
-        <form class="form-group">
-          <div class="form-row">
-            <div class="form-column">
-              <label>Full Name *</label>
-              <input
-                type="text"
-                id="fullName"
-                class="form-input"
-                placeholder="John Doe"
-                required
-              />
-              <small class="form-hint">Used for resume header</small>
-            </div>
-            <div class="form-column">
-              <label>Email *</label>
-              <input
-                type="email"
-                id="email"
-                class="form-input"
-                placeholder="john@example.com"
-                required
-              />
-            </div>
-          </div>
-
-          <div class="form-row">
-            <div class="form-column">
-              <label>Phone</label>
-              <input
-                type="tel"
-                id="phone"
-                class="form-input"
-                placeholder="+1 (555) 123-4567"
-              />
-            </div>
-            <div class="form-column">
-              <label>Location</label>
-              <input
-                type="text"
-                id="location"
-                class="form-input"
-                placeholder="San Francisco, CA"
-              />
-            </div>
-          </div>
-
-          <div class="form-row">
-            <div class="form-column">
-              <label>Website / Portfolio</label>
-              <input
-                type="url"
-                id="website"
-                class="form-input"
-                placeholder="https://yourportfolio.com"
-              />
-            </div>
-            <div class="form-column">
-              <label>LinkedIn Profile</label>
-              <input
-                type="url"
-                id="linkedin"
-                class="form-input"
-                placeholder="https://linkedin.com/in/johndoe"
-              />
-            </div>
-          </div>
-
-          <div class="form-row">
-            <div class="form-column full-width">
-              <label>Professional Summary</label>
-              <textarea
-                id="summary"
-                class="form-textarea"
-                placeholder="Brief overview of your career goals and key strengths..."
-              ></textarea>
-              <small class="form-hint"
-                >2-3 lines about your professional background</small
-              >
-            </div>
-          </div>
-        </form>
-      </div>
-
-      <!-- Step 3: Experience -->
-      <div class="builder-section" id="experience-section">
-        <div class="section-header">
-          <h2>3. Work Experience</h2>
-          <span class="step-badge">Step 3</span>
-          <button class="btn-add" onclick="addExperienceEntry()">
-            + Add Experience
-          </button>
-        </div>
-
-        <div id="experience-entries" class="entries-container">
-          <!-- Dynamically added -->
-        </div>
-      </div>
-
-      <!-- Step 4: Education -->
-      <div class="builder-section" id="education-section">
-        <div class="section-header">
-          <h2>4. Education</h2>
-          <span class="step-badge">Step 4</span>
-          <button class="btn-add" onclick="addEducationEntry()">
-            + Add Education
-          </button>
-        </div>
-
-        <div id="education-entries" class="entries-container">
-          <!-- Dynamically added -->
-        </div>
-      </div>
-
-      <!-- Step 5: Projects -->
-      <div class="builder-section" id="projects-section">
-        <div class="section-header">
-          <h2>5. Projects</h2>
-          <span class="step-badge">Step 5</span>
-          <button class="btn-add" onclick="addProjectEntry()">
-            + Add Project
-          </button>
-        </div>
-
-        <div id="projects-entries" class="entries-container">
-          <!-- Dynamically added -->
-        </div>
-      </div>
-
-      <!-- Step 6: Skills -->
-      <div class="builder-section" id="skills-section">
-        <div class="section-header">
-          <h2>6. Skills</h2>
-          <span class="step-badge">Step 6</span>
-        </div>
-
-        <div class="skills-input-group">
-          <input
-            type="text"
-            id="skill-input"
-            class="form-input"
-            placeholder="e.g., Python, React, Project Management..."
-          />
-          <button class="btn-primary" onclick="addSkill()">Add Skill</button>
-        </div>
-
-        <div id="skills-list" class="skills-list">
-          <!-- Dynamically added -->
-        </div>
-        <small class="form-hint">Add 10-15 most relevant skills</small>
-      </div>
-
-      <!-- Action Buttons -->
-      <div class="builder-actions">
-        <button class="btn-secondary" onclick="clearResume()">Clear All</button>
-        <button class="btn-primary" onclick="validateResume()">
-          Validate Resume
-        </button>
-        <button class="btn-success" onclick="exportResume()">
-          Export Resume
-        </button>
-      </div>
-    </div>
-
-    <!-- Right Panel: Preview -->
-    <div class="builder-preview-panel">
-      <div class="preview-sticky">
-        <div class="preview-header">
-          <h3>📋 Live Preview</h3>
-          <div class="preview-controls">
-            <button class="btn-small" onclick="togglePreviewType()">
-              Switch View
-            </button>
-          </div>
-        </div>
-
-        <div class="preview-tabs">
-          <button class="tab-button active" onclick="switchTab('html-preview')">
-            HTML
-          </button>
-          <button class="tab-button" onclick="switchTab('json-preview')">
-            JSON
-          </button>
-        </div>
-
-        <div id="html-preview" class="preview-content active">
-          <!-- HTML preview populated by JavaScript -->
-        </div>
-
-        <div id="json-preview" class="preview-content">
-          <pre id="json-display"></pre>
-        </div>
-
-        <div class="preview-validation">
-          <div id="validation-status" class="validation-box">
-            <p>Resume status will appear here</p>
-          </div>
-        </div>
-
-        <div class="preview-suggestions">
-          <h4>💡 Suggestions</h4>
-          <ul id="suggestions-list">
-            <li>Add your personal information to get started</li>
-          </ul>
-        </div>
-      </div>
-    </div>
+  <div class="page-actions">
+    <select id="draft-select" class="form-select" style="width:auto;min-width:170px;" aria-label="Select saved draft">
+      <option value="">New draft</option>
+      {% for d in drafts %}
+        <option value="{{ d.id }}" {% if draft and d.id == draft.id %}selected{% endif %}>{{ d.title }}</option>
+      {% endfor %}
+    </select>
+    <button type="button" id="save-draft-btn" class="btn btn-secondary btn-sm">Save draft</button>
+    <button type="button" id="export-pdf-btn" class="btn btn-primary btn-sm">{{ icon('download', 'icon icon-sm') }} Download PDF</button>
   </div>
 </div>
 
-<!-- Validation Modal -->
-<div id="validation-modal" class="modal">
-  <div class="modal-content">
-    <div class="modal-header">
-      <h2>Resume Validation</h2>
-      <button class="modal-close" onclick="closeValidationModal()">
-        &times;
-      </button>
+<div class="grid-2" style="align-items:start;">
+  <!-- Left: Editor Controls -->
+  <div style="display:flex;flex-direction:column;gap:16px;">
+    <div class="card">
+      <div class="form-row">
+        <div class="form-group" style="margin-bottom:0;">
+          <label class="form-label" for="draft-title">Draft name</label>
+          <input type="text" id="draft-title" class="form-input" value="{{ draft.title if draft else 'Primary Resume' }}">
+        </div>
+        <div class="form-group" style="margin-bottom:0;">
+          <label class="form-label" for="template-choice">Template</label>
+          <select id="template-choice" class="form-select">
+            {% for tid, tpl in resume_templates.items() %}
+              <option value="{{ tid }}" {% if draft and draft.template_id == tid %}selected{% endif %}>{{ tpl.name }}</option>
+            {% endfor %}
+          </select>
+        </div>
+      </div>
     </div>
-    <div id="validation-details" class="modal-body">
-      <!-- Validation results populated by JavaScript -->
+
+    <div class="card">
+      <h3 style="margin-bottom:12px;">1. Contact Details</h3>
+      <div class="form-row">
+        <div class="form-group"><label class="form-label" for="p-name">Full name</label><input type="text" id="p-name" class="form-input live-field" placeholder="Alex Morgan"></div>
+        <div class="form-group"><label class="form-label" for="p-email">Email</label><input type="email" id="p-email" class="form-input live-field" placeholder="alex@email.com"></div>
+      </div>
+      <div class="form-row-3">
+        <div class="form-group"><label class="form-label" for="p-phone">Phone</label><input type="text" id="p-phone" class="form-input live-field" placeholder="+91 98765 43210"></div>
+        <div class="form-group"><label class="form-label" for="p-location">Location</label><input type="text" id="p-location" class="form-input live-field" placeholder="Lucknow, IN"></div>
+        <div class="form-group"><label class="form-label" for="p-linkedin">LinkedIn / GitHub</label><input type="text" id="p-linkedin" class="form-input live-field" placeholder="github.com/username"></div>
+      </div>
+      <div class="form-group" style="margin-bottom:0;">
+        <label class="form-label" for="p-summary">Professional summary</label>
+        <textarea id="p-summary" class="form-textarea live-field" style="min-height:78px;" placeholder="2–3 concise lines stating your focus, strongest tools, and what you deliver."></textarea>
+      </div>
     </div>
-    <div class="modal-footer">
-      <button class="btn-secondary" onclick="closeValidationModal()">
-        Close
-      </button>
+
+    <div class="card">
+      <div class="card-header">
+        <h3 class="card-title">2. Experience</h3>
+        <button type="button" id="add-exp-btn" class="btn btn-secondary btn-sm">+ Add role</button>
+      </div>
+      <div id="exp-list" style="display:flex;flex-direction:column;gap:12px;"></div>
+    </div>
+
+    <div class="card">
+      <div class="card-header">
+        <h3 class="card-title">3. Projects</h3>
+        <button type="button" id="add-proj-btn" class="btn btn-secondary btn-sm">+ Add project</button>
+      </div>
+      <div id="proj-list" style="display:flex;flex-direction:column;gap:12px;"></div>
+    </div>
+
+    <div class="card">
+      <div class="card-header">
+        <h3 class="card-title">4. Education</h3>
+        <button type="button" id="add-edu-btn" class="btn btn-secondary btn-sm">+ Add degree</button>
+      </div>
+      <div id="edu-list" style="display:flex;flex-direction:column;gap:12px;"></div>
+    </div>
+
+    <div class="card">
+      <div class="form-group" style="margin-bottom:0;">
+        <label class="form-label" for="p-skills">5. Skills (comma-separated)</label>
+        <input type="text" id="p-skills" class="form-input live-field" placeholder="Python, SQL, Git, React, REST APIs, Docker">
+      </div>
+    </div>
+  </div>
+
+  <!-- Right: Live ATS Validation & Resume Preview -->
+  <div style="display:flex;flex-direction:column;gap:16px;position:sticky;top:74px;">
+    <div class="card">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:10px;">
+        <div>
+          <strong>ATS Completeness Check</strong>
+          <span id="val-score-badge" class="badge badge-accent tabular" style="margin-left:6px;">0% ready</span>
+        </div>
+        <div style="display:flex;gap:6px;">
+          <button type="button" id="export-txt-btn" class="btn btn-secondary btn-sm">TXT</button>
+          <button type="button" id="export-html-btn" class="btn btn-secondary btn-sm">HTML</button>
+        </div>
+      </div>
+      <div class="progress-track" style="margin-bottom:10px;">
+        <div class="progress-fill" id="val-bar" style="width:0%;"></div>
+      </div>
+      <div id="val-feedback" style="font-size:0.84rem;color:var(--ink-secondary);"></div>
+    </div>
+
+    <div class="resume-paper" id="resume-preview">
+      <p style="color:#71717A;">Your live resume preview updates as you type.</p>
     </div>
   </div>
 </div>
+{% endblock %}
 
-<style>
-  .resume-builder-container {
-    background: #f8f9fa;
-    min-height: 100vh;
-    padding: 40px 20px;
-  }
-
-  .builder-header {
-    text-align: center;
-    margin-bottom: 40px;
-  }
-
-  .builder-header h1 {
-    font-size: 2.5em;
-    color: #333;
-    margin: 0 0 10px 0;
-  }
-
-  .builder-header p {
-    font-size: 1.1em;
-    color: #666;
-    margin: 0;
-  }
-
-  .builder-layout {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 30px;
-    max-width: 1400px;
-    margin: 0 auto;
-  }
-
-  .builder-form-panel {
-    display: flex;
-    flex-direction: column;
-    gap: 30px;
-  }
-
-  .builder-section {
-    background: white;
-    padding: 25px;
-    border-radius: 8px;
-    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
-  }
-
-  .section-header {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    margin-bottom: 20px;
-    gap: 15px;
-  }
-
-  .section-header h2 {
-    font-size: 1.3em;
-    color: #333;
-    margin: 0;
-  }
-
-  .step-badge {
-    background: #1f77e2;
-    color: white;
-    padding: 5px 12px;
-    border-radius: 20px;
-    font-size: 0.85em;
-    white-space: nowrap;
-  }
-
-  .btn-add {
-    background: #28a745;
-    color: white;
-    border: none;
-    padding: 8px 16px;
-    border-radius: 6px;
-    cursor: pointer;
-    font-size: 0.9em;
-    transition: background 0.3s;
-  }
-
-  .btn-add:hover {
-    background: #218838;
-  }
-
-  /* Templates Grid */
-  .templates-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-    gap: 15px;
-  }
-
-  .template-card {
-    border: 2px solid #e0e0e0;
-    border-radius: 8px;
-    padding: 15px;
-    cursor: pointer;
-    transition: all 0.3s;
-    text-align: center;
-  }
-
-  .template-card:hover {
-    border-color: #1f77e2;
-    background: #f0f5ff;
-  }
-
-  .template-card.selected {
-    border-color: #1f77e2;
-    background: #e7f0ff;
-  }
-
-  .template-preview {
-    font-family: monospace;
-    font-size: 0.8em;
-    margin: 10px 0;
-    color: #666;
-    line-height: 1.4;
-  }
-
-  .template-name {
-    font-weight: bold;
-    color: #333;
-    margin-bottom: 5px;
-  }
-
-  .template-desc {
-    font-size: 0.8em;
-    color: #999;
-  }
-
-  /* Form Styles */
-  .form-group {
-    display: flex;
-    flex-direction: column;
-    gap: 15px;
-  }
-
-  .form-row {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 15px;
-  }
-
-  .form-row.full-width {
-    grid-template-columns: 1fr;
-  }
-
-  .form-column {
-    display: flex;
-    flex-direction: column;
-  }
-
-  .form-column.full-width {
-    grid-column: 1 / -1;
-  }
-
-  .form-input,
-  .form-textarea {
-    padding: 10px 12px;
-    border: 1px solid #ddd;
-    border-radius: 6px;
-    font-size: 0.95em;
-    font-family:
-      -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-    transition: border-color 0.3s;
-  }
-
-  .form-input:focus,
-  .form-textarea:focus {
-    outline: none;
-    border-color: #1f77e2;
-    box-shadow: 0 0 0 3px rgba(31, 119, 226, 0.1);
-  }
-
-  .form-textarea {
-    min-height: 100px;
-    resize: vertical;
-  }
-
-  .form-hint {
-    display: block;
-    font-size: 0.8em;
-    color: #999;
-    margin-top: 5px;
-  }
-
-  label {
-    font-weight: 600;
-    color: #333;
-    margin-bottom: 6px;
-    font-size: 0.95em;
-  }
-
-  /* Entry Management */
-  .entries-container {
-    display: flex;
-    flex-direction: column;
-    gap: 15px;
-  }
-
-  .entry-card {
-    border: 1px solid #e0e0e0;
-    border-radius: 6px;
-    padding: 15px;
-    background: #fafbfc;
-    position: relative;
-  }
-
-  .entry-card-header {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    margin-bottom: 15px;
-  }
-
-  .entry-card-title {
-    font-weight: bold;
-    color: #333;
-  }
-
-  .btn-remove {
-    background: #dc3545;
-    color: white;
-    border: none;
-    padding: 5px 12px;
-    border-radius: 4px;
-    cursor: pointer;
-    font-size: 0.85em;
-  }
-
-  .btn-remove:hover {
-    background: #c82333;
-  }
-
-  /* Skills */
-  .skills-input-group {
-    display: flex;
-    gap: 10px;
-    margin-bottom: 15px;
-  }
-
-  .skills-input-group input {
-    flex: 1;
-  }
-
-  .skills-list {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 10px;
-  }
-
-  .skill-tag {
-    background: #1f77e2;
-    color: white;
-    padding: 6px 12px;
-    border-radius: 20px;
-    font-size: 0.9em;
-    display: flex;
-    align-items: center;
-    gap: 8px;
-  }
-
-  .skill-tag button {
-    background: none;
-    border: none;
-    color: white;
-    cursor: pointer;
-    font-size: 1.1em;
-    padding: 0;
-  }
-
-  /* Actions */
-  .builder-actions {
-    display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    gap: 12px;
-    margin-top: 30px;
-  }
-
-  /* Preview Panel */
-  .builder-preview-panel {
-    position: relative;
-  }
-
-  .preview-sticky {
-    position: sticky;
-    top: 20px;
-    background: white;
-    border-radius: 8px;
-    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
-    overflow: hidden;
-  }
-
-  .preview-header {
-    background: #1f77e2;
-    color: white;
-    padding: 15px;
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-  }
-
-  .preview-header h3 {
-    margin: 0;
-    font-size: 1.1em;
-  }
-
-  .preview-controls {
-    display: flex;
-    gap: 8px;
-  }
-
-  .preview-tabs {
-    display: flex;
-    border-bottom: 1px solid #e0e0e0;
-    background: #f8f9fa;
-  }
-
-  .tab-button {
-    flex: 1;
-    padding: 12px;
-    border: none;
-    background: none;
-    cursor: pointer;
-    font-weight: 600;
-    color: #666;
-    border-bottom: 3px solid transparent;
-    transition: all 0.3s;
-  }
-
-  .tab-button.active {
-    color: #1f77e2;
-    border-bottom-color: #1f77e2;
-  }
-
-  .preview-content {
-    display: none;
-    padding: 20px;
-    max-height: 400px;
-    overflow-y: auto;
-  }
-
-  .preview-content.active {
-    display: block;
-  }
-
-  #html-preview {
-    font-size: 0.9em;
-  }
-
-  #html-preview h4 {
-    margin: 0 0 10px 0;
-    font-size: 1.1em;
-  }
-
-  #html-preview p {
-    margin: 8px 0;
-  }
-
-  #json-preview pre {
-    margin: 0;
-    font-size: 0.8em;
-    background: #f5f5f5;
-    padding: 10px;
-    border-radius: 4px;
-    overflow: auto;
-  }
-
-  .validation-box {
-    border-left: 4px solid #ffc107;
-    padding: 12px;
-    background: #fffbf0;
-    margin: 15px;
-    border-radius: 4px;
-    font-size: 0.9em;
-  }
-
-  .validation-box.success {
-    border-left-color: #28a745;
-    background: #f0fdf4;
-  }
-
-  .validation-box.error {
-    border-left-color: #dc3545;
-    background: #fdf0f0;
-  }
-
-  .preview-suggestions {
-    padding: 15px;
-    border-top: 1px solid #e0e0e0;
-  }
-
-  .preview-suggestions h4 {
-    margin: 0 0 10px 0;
-    font-size: 0.95em;
-  }
-
-  .preview-suggestions ul {
-    margin: 0;
-    padding-left: 20px;
-    font-size: 0.9em;
-  }
-
-  .preview-suggestions li {
-    margin: 5px 0;
-    color: #666;
-  }
-
-  /* Buttons */
-  .btn-primary,
-  .btn-secondary,
-  .btn-success,
-  .btn-small {
-    padding: 12px 20px;
-    border: none;
-    border-radius: 6px;
-    cursor: pointer;
-    font-weight: 600;
-    font-size: 0.95em;
-    transition: all 0.3s;
-  }
-
-  .btn-primary {
-    background: #1f77e2;
-    color: white;
-  }
-
-  .btn-primary:hover {
-    background: #1a61b8;
-  }
-
-  .btn-secondary {
-    background: #e0e0e0;
-    color: #333;
-  }
-
-  .btn-secondary:hover {
-    background: #d0d0d0;
-  }
-
-  .btn-success {
-    background: #28a745;
-    color: white;
-  }
-
-  .btn-success:hover {
-    background: #218838;
-  }
-
-  .btn-small {
-    padding: 6px 12px;
-    font-size: 0.85em;
-    background: #1f77e2;
-    color: white;
-  }
-
-  /* Modal */
-  .modal {
-    display: none;
-    position: fixed;
-    top: 0;
-    left: 0;
-    width: 100%;
-    height: 100%;
-    background: rgba(0, 0, 0, 0.5);
-    z-index: 1000;
-    align-items: center;
-    justify-content: center;
-  }
-
-  .modal.active {
-    display: flex;
-  }
-
-  .modal-content {
-    background: white;
-    border-radius: 8px;
-    width: 90%;
-    max-width: 600px;
-    max-height: 80vh;
-    overflow-y: auto;
-    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.3);
-  }
-
-  .modal-header {
-    padding: 20px;
-    border-bottom: 1px solid #e0e0e0;
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-  }
-
-  .modal-header h2 {
-    margin: 0;
-  }
-
-  .modal-close {
-    background: none;
-    border: none;
-    font-size: 1.5em;
-    cursor: pointer;
-    color: #999;
-  }
-
-  .modal-body {
-    padding: 20px;
-  }
-
-  .modal-footer {
-    padding: 20px;
-    border-top: 1px solid #e0e0e0;
-    text-align: right;
-  }
-
-  /* Responsive */
-  @media (max-width: 1024px) {
-    .builder-layout {
-      grid-template-columns: 1fr;
-    }
-
-    .preview-sticky {
-      position: static;
-    }
-  }
-
-  @media (max-width: 768px) {
-    .form-row {
-      grid-template-columns: 1fr;
-    }
-
-    .builder-actions {
-      grid-template-columns: 1fr;
-    }
-
-    .templates-grid {
-      grid-template-columns: repeat(2, 1fr);
-    }
-  }
-</style>
-
+{% block scripts %}
 <script>
-  let resumeData = {
-    personal: {
-      full_name: "",
-      email: "",
-      phone: "",
-      location: "",
-      website: "",
-      linkedin: "",
-    },
-    summary: "",
-    education: [],
-    experience: [],
-    projects: [],
-    skills: [],
-    certifications: [],
+(function() {
+  const initialDraft = {{ (draft or {})|tojson }};
+  const prefill = {{ (prefill_user or {})|tojson }};
+
+  let state = {
+    id: initialDraft.id || '',
+    title: initialDraft.title || 'Primary Resume',
+    template_id: initialDraft.template_id || 'clean',
+    data: (initialDraft.data && typeof initialDraft.data === 'object') ? initialDraft.data : {
+      personal: {
+        full_name: prefill.full_name || '',
+        email: prefill.email || '',
+        phone: '',
+        location: '',
+        website: '',
+        linkedin: ''
+      },
+      summary: '',
+      experience: [],
+      projects: [],
+      education: [],
+      skills: []
+    }
   };
 
-  let selectedTemplate = "clean";
+  state.data.personal = state.data.personal || { full_name: '', email: '', phone: '', location: '', website: '', linkedin: '' };
+  state.data.experience = state.data.experience || [];
+  state.data.projects = state.data.projects || [];
+  state.data.education = state.data.education || [];
+  state.data.skills = state.data.skills || [];
 
-  // Initialize
-  document.addEventListener("DOMContentLoaded", function () {
-    loadTemplates();
-    attachFormListeners();
-    updatePreview();
+  const $ = id => document.getElementById(id);
+
+  function syncInputsFromState() {
+    $('draft-title').value = state.title || 'Primary Resume';
+    $('template-choice').value = state.template_id || 'clean';
+    $('p-name').value = state.data.personal.full_name || '';
+    $('p-email').value = state.data.personal.email || '';
+    $('p-phone').value = state.data.personal.phone || '';
+    $('p-location').value = state.data.personal.location || '';
+    $('p-linkedin').value = state.data.personal.linkedin || state.data.personal.website || '';
+    $('p-summary').value = state.data.summary || '';
+    $('p-skills').value = (state.data.skills || []).join(', ');
+    renderDynamicLists();
+    schedulePreview();
+  }
+
+  function collectData() {
+    state.title = $('draft-title').value.trim() || 'Untitled Resume';
+    state.template_id = $('template-choice').value;
+    state.data.personal = {
+      full_name: $('p-name').value.trim(),
+      email: $('p-email').value.trim(),
+      phone: $('p-phone').value.trim(),
+      location: $('p-location').value.trim(),
+      linkedin: $('p-linkedin').value.trim(),
+      website: ''
+    };
+    state.data.summary = $('p-summary').value.trim();
+    state.data.skills = $('p-skills').value.split(',').map(s => s.trim()).filter(Boolean);
+    return state;
+  }
+
+  function renderDynamicLists() {
+    // Experience
+    $('exp-list').innerHTML = state.data.experience.map((exp, i) =>
+      '<div class="panel-muted" style="padding:12px;">'
+      + '<div style="display:flex;justify-content:space-between;margin-bottom:8px;"><strong style="font-size:0.86rem;">Role #' + (i + 1) + '</strong>'
+      + '<button type="button" class="btn btn-ghost btn-sm" data-del-exp="' + i + '">Remove</button></div>'
+      + '<div class="form-row"><input class="form-input exp-f" data-i="' + i + '" data-k="job_title" placeholder="Job title" value="' + CA.esc(exp.job_title || '') + '">'
+      + '<input class="form-input exp-f" data-i="' + i + '" data-k="company" placeholder="Company" value="' + CA.esc(exp.company || '') + '"></div>'
+      + '<div class="form-row" style="margin-top:8px;"><input class="form-input exp-f" data-i="' + i + '" data-k="start_date" placeholder="Start (e.g. Jun 2024)" value="' + CA.esc(exp.start_date || '') + '">'
+      + '<input class="form-input exp-f" data-i="' + i + '" data-k="end_date" placeholder="End (e.g. Present)" value="' + CA.esc(exp.end_date || '') + '"></div>'
+      + '<textarea class="form-textarea exp-f" style="margin-top:8px;min-height:64px;" data-i="' + i + '" data-k="description" placeholder="Bullet points with action verbs and metrics...">' + CA.esc(exp.description || '') + '</textarea>'
+      + '</div>'
+    ).join('') || '<p style="font-size:0.86rem;margin:0;">No experience entries yet. Click "+ Add role".</p>';
+
+    // Projects
+    $('proj-list').innerHTML = state.data.projects.map((pr, i) =>
+      '<div class="panel-muted" style="padding:12px;">'
+      + '<div style="display:flex;justify-content:space-between;margin-bottom:8px;"><strong style="font-size:0.86rem;">Project #' + (i + 1) + '</strong>'
+      + '<button type="button" class="btn btn-ghost btn-sm" data-del-proj="' + i + '">Remove</button></div>'
+      + '<div class="form-row"><input class="form-input proj-f" data-i="' + i + '" data-k="title" placeholder="Project title" value="' + CA.esc(pr.title || '') + '">'
+      + '<input class="form-input proj-f" data-i="' + i + '" data-k="tech_stack" placeholder="Tech stack (Python, SQL...)" value="' + CA.esc(pr.tech_stack || '') + '"></div>'
+      + '<textarea class="form-textarea proj-f" style="margin-top:8px;min-height:64px;" data-i="' + i + '" data-k="description" placeholder="What you built and measurable outcome...">' + CA.esc(pr.description || '') + '</textarea>'
+      + '<div class="form-row" style="margin-top:8px;"><input class="form-input proj-f" data-i="' + i + '" data-k="github_link" placeholder="GitHub URL" value="' + CA.esc(pr.github_link || '') + '">'
+      + '<input class="form-input proj-f" data-i="' + i + '" data-k="demo_link" placeholder="Live demo URL" value="' + CA.esc(pr.demo_link || '') + '"></div>'
+      + '</div>'
+    ).join('') || '<p style="font-size:0.86rem;margin:0;">No projects added yet. Click "+ Add project".</p>';
+
+    // Education
+    $('edu-list').innerHTML = state.data.education.map((ed, i) =>
+      '<div class="panel-muted" style="padding:12px;">'
+      + '<div style="display:flex;justify-content:space-between;margin-bottom:8px;"><strong style="font-size:0.86rem;">Education #' + (i + 1) + '</strong>'
+      + '<button type="button" class="btn btn-ghost btn-sm" data-del-edu="' + i + '">Remove</button></div>'
+      + '<div class="form-row"><input class="form-input edu-f" data-i="' + i + '" data-k="degree" placeholder="Degree (e.g. B.Tech)" value="' + CA.esc(ed.degree || '') + '">'
+      + '<input class="form-input edu-f" data-i="' + i + '" data-k="major" placeholder="Major (e.g. Computer Science)" value="' + CA.esc(ed.major || '') + '"></div>'
+      + '<div class="form-row-3" style="margin-top:8px;"><input class="form-input edu-f" data-i="' + i + '" data-k="school" placeholder="University / School" value="' + CA.esc(ed.school || '') + '">'
+      + '<input class="form-input edu-f" data-i="' + i + '" data-k="graduation_year" placeholder="Graduation year" value="' + CA.esc(ed.graduation_year || '') + '">'
+      + '<input class="form-input edu-f" data-i="' + i + '" data-k="gpa" placeholder="GPA / CGPA (optional)" value="' + CA.esc(ed.gpa || '') + '"></div>'
+      + '</div>'
+    ).join('') || '<p style="font-size:0.86rem;margin:0;">No education added yet. Click "+ Add degree".</p>';
+
+    // Bind dynamic field listeners
+    document.querySelectorAll('.exp-f').forEach(el => el.addEventListener('input', function() {
+      state.data.experience[+this.dataset.i][this.dataset.k] = this.value; schedulePreview();
+    }));
+    document.querySelectorAll('.proj-f').forEach(el => el.addEventListener('input', function() {
+      state.data.projects[+this.dataset.i][this.dataset.k] = this.value; schedulePreview();
+    }));
+    document.querySelectorAll('.edu-f').forEach(el => el.addEventListener('input', function() {
+      state.data.education[+this.dataset.i][this.dataset.k] = this.value; schedulePreview();
+    }));
+    document.querySelectorAll('[data-del-exp]').forEach(el => el.addEventListener('click', function() {
+      state.data.experience.splice(+this.dataset.delExp, 1); renderDynamicLists(); schedulePreview();
+    }));
+    document.querySelectorAll('[data-del-proj]').forEach(el => el.addEventListener('click', function() {
+      state.data.projects.splice(+this.dataset.delProj, 1); renderDynamicLists(); schedulePreview();
+    }));
+    document.querySelectorAll('[data-del-edu]').forEach(el => el.addEventListener('click', function() {
+      state.data.education.splice(+this.dataset.delEdu, 1); renderDynamicLists(); schedulePreview();
+    }));
+  }
+
+  let previewTimer = null;
+  function schedulePreview() {
+    clearTimeout(previewTimer);
+    previewTimer = setTimeout(refreshPreview, 220);
+  }
+
+  async function refreshPreview() {
+    collectData();
+    const res = await CA.apiJson('/app/resume-builder/validate', {
+      method: 'POST',
+      body: { resume_data: state.data, template_id: state.template_id }
+    });
+    if (!res.success) return;
+    const v = res.validation;
+    $('val-score-badge').textContent = v.completeness + '% ready';
+    $('val-bar').style.width = v.completeness + '%';
+    const tips = (v.next_steps || []).slice(0, 3);
+    $('val-feedback').innerHTML = tips.length
+      ? '<strong>Suggested next fixes:</strong> ' + tips.map(CA.esc).join(' &middot; ')
+      : '<span style="color:var(--success);">All core sections look complete and ATS-ready.</span>';
+
+    // Render body content cleanly inside preview pane (strip outer html/body wrapper for inline embedding)
+    const rawHtml = res.preview_html || '';
+    const bodyMatch = rawHtml.match(/<body[^>]*>([\s\S]*?)<\/body>/i);
+    const styleMatch = rawHtml.match(/<style[^>]*>([\s\S]*?)<\/style>/i);
+    const innerCss = styleMatch ? styleMatch[1].replace(/body\s*\{[^}]*\}/i, '') : '';
+    const innerBody = bodyMatch ? bodyMatch[1] : rawHtml;
+    $('resume-preview').innerHTML = '<style>' + innerCss + '</style>' + innerBody;
+  }
+
+  $('add-exp-btn').addEventListener('click', () => { state.data.experience.push({ job_title: '', company: '', start_date: '', end_date: '', description: '' }); renderDynamicLists(); });
+  $('add-proj-btn').addEventListener('click', () => { state.data.projects.push({ title: '', tech_stack: '', description: '', github_link: '', demo_link: '' }); renderDynamicLists(); });
+  $('add-edu-btn').addEventListener('click', () => { state.data.education.push({ degree: '', major: '', school: '', graduation_year: '', gpa: '' }); renderDynamicLists(); });
+  document.querySelectorAll('.live-field').forEach(el => el.addEventListener('input', schedulePreview));
+  $('template-choice').addEventListener('change', schedulePreview);
+
+  $('save-draft-btn').addEventListener('click', async function() {
+    collectData();
+    const res = await CA.apiJson('/app/resume-builder/save', {
+      method: 'POST',
+      body: { id: state.id, title: state.title, template_id: state.template_id, data: state.data }
+    });
+    if (res.success) {
+      state.id = res.id;
+      CA.toast('Draft saved to your account.', 'success');
+    } else {
+      CA.toast(res.error || 'Could not save draft.', 'error');
+    }
   });
 
-  // Load templates
-  async function loadTemplates() {
-    try {
-      const response = await fetch("/api/resume/templates");
-      const data = await response.json();
-
-      if (data.success) {
-        const grid = document.getElementById("templates-grid");
-        grid.innerHTML = data.templates
-          .map(
-            (template) => `
-                <div class="template-card" onclick="selectTemplate('${template.id}')">
-                    <div class="template-name">${template.name}</div>
-                    <div class="template-preview">${template.preview}</div>
-                    <div class="template-desc">${template.description}</div>
-                </div>
-            `,
-          )
-          .join("");
-
-        // Select first template
-        selectTemplate("clean");
-      }
-    } catch (error) {
-      console.error("Error loading templates:", error);
-    }
-  }
-
-  function selectTemplate(templateId) {
-    selectedTemplate = templateId;
-    document.querySelectorAll(".template-card").forEach((card) => {
-      card.classList.remove("selected");
+  async function downloadExport(fmt) {
+    collectData();
+    const resp = await fetch('/app/resume-builder/export', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ data: state.data, template_id: state.template_id, format: fmt })
     });
-    event.target.closest(".template-card").classList.add("selected");
-    updatePreview();
+    if (!resp.ok) { CA.toast('Export failed.', 'error'); return; }
+    const blob = await resp.blob();
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    const safe = (state.data.personal.full_name || 'Resume').replace(/[^a-zA-Z0-9_-]+/g, '_');
+    a.download = fmt === 'pdf' ? (safe + '_Resume.pdf') : (safe + '_Resume.' + fmt);
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+    CA.toast('Downloaded ' + fmt.toUpperCase() + ' resume.', 'success');
   }
 
-  // Attach form listeners
-  function attachFormListeners() {
-    [
-      "fullName",
-      "email",
-      "phone",
-      "location",
-      "website",
-      "linkedin",
-      "summary",
-    ].forEach((fieldId) => {
-      const element = document.getElementById(fieldId);
-      if (element) {
-        element.addEventListener("change", function () {
-          const field = fieldId
-            .replace(/([A-Z])/g, "_$1")
-            .toLowerCase()
-            .replace("_full_name", "full_name");
-          resumeData.personal[field] = this.value;
-          updatePreview();
-        });
-      }
-    });
-  }
+  $('export-pdf-btn').addEventListener('click', () => downloadExport('pdf'));
+  $('export-txt-btn').addEventListener('click', () => downloadExport('txt'));
+  $('export-html-btn').addEventListener('click', () => downloadExport('html'));
 
-  function addExperienceEntry() {
-    const entry = {
-      id: Date.now(),
-      job_title: "",
-      company: "",
-      start_date: "",
-      end_date: "",
-      description: "",
-    };
-
-    resumeData.experience.push(entry);
-    renderExperienceEntries();
-  }
-
-  function renderExperienceEntries() {
-    const container = document.getElementById("experience-entries");
-    container.innerHTML = resumeData.experience
-      .map(
-        (exp, index) => `
-        <div class="entry-card">
-            <div class="entry-card-header">
-                <div class="entry-card-title">${exp.job_title || "Work Experience"} @ ${exp.company || "Company"}</div>
-                <button class="btn-remove" onclick="removeExperience(${index})">Remove</button>
-            </div>
-            <div class="form-group">
-                <div class="form-row">
-                    <div class="form-column">
-                        <label>Job Title</label>
-                        <input type="text" class="form-input" value="${exp.job_title}" onchange="updateExperience(${index}, 'job_title', this.value)">
-                    </div>
-                    <div class="form-column">
-                        <label>Company</label>
-                        <input type="text" class="form-input" value="${exp.company}" onchange="updateExperience(${index}, 'company', this.value)">
-                    </div>
-                </div>
-                <div class="form-row">
-                    <div class="form-column">
-                        <label>Start Date</label>
-                        <input type="month" class="form-input" value="${exp.start_date}" onchange="updateExperience(${index}, 'start_date', this.value)">
-                    </div>
-                    <div class="form-column">
-                        <label>End Date</label>
-                        <input type="month" class="form-input" value="${exp.end_date}" onchange="updateExperience(${index}, 'end_date', this.value)" placeholder="Leave blank if current">
-                    </div>
-                </div>
-                <div class="form-row full-width">
-                    <div class="form-column full-width">
-                        <label>Description</label>
-                        <textarea class="form-textarea" onchange="updateExperience(${index}, 'description', this.value)" placeholder="What did you accomplish? Use action verbs like Developed, Designed, Led...">${exp.description}</textarea>
-                    </div>
-                </div>
-            </div>
-        </div>
-    `,
-      )
-      .join("");
-  }
-
-  function updateExperience(index, field, value) {
-    resumeData.experience[index][field] = value;
-    updatePreview();
-    renderExperienceEntries();
-  }
-
-  function removeExperience(index) {
-    resumeData.experience.splice(index, 1);
-    renderExperienceEntries();
-    updatePreview();
-  }
-
-  function addEducationEntry() {
-    const entry = {
-      id: Date.now(),
-      degree: "",
-      major: "",
-      school: "",
-      graduation_year: "",
-      gpa: "",
-    };
-
-    resumeData.education.push(entry);
-    renderEducationEntries();
-  }
-
-  function renderEducationEntries() {
-    const container = document.getElementById("education-entries");
-    container.innerHTML = resumeData.education
-      .map(
-        (edu, index) => `
-        <div class="entry-card">
-            <div class="entry-card-header">
-                <div class="entry-card-title">${edu.degree} in ${edu.major || "Major"}</div>
-                <button class="btn-remove" onclick="removeEducation(${index})">Remove</button>
-            </div>
-            <div class="form-group">
-                <div class="form-row">
-                    <div class="form-column">
-                        <label>Degree</label>
-                        <input type="text" class="form-input" value="${edu.degree}" onchange="updateEducation(${index}, 'degree', this.value)" placeholder="B.S., M.S., B.Tech, etc.">
-                    </div>
-                    <div class="form-column">
-                        <label>Major/Field</label>
-                        <input type="text" class="form-input" value="${edu.major}" onchange="updateEducation(${index}, 'major', this.value)">
-                    </div>
-                </div>
-                <div class="form-row">
-                    <div class="form-column">
-                        <label>School/University</label>
-                        <input type="text" class="form-input" value="${edu.school}" onchange="updateEducation(${index}, 'school', this.value)">
-                    </div>
-                    <div class="form-column">
-                        <label>Graduation Year</label>
-                        <input type="number" class="form-input" value="${edu.graduation_year}" onchange="updateEducation(${index}, 'graduation_year', this.value)">
-                    </div>
-                </div>
-                <div class="form-row">
-                    <div class="form-column">
-                        <label>GPA (optional)</label>
-                        <input type="text" class="form-input" value="${edu.gpa}" onchange="updateEducation(${index}, 'gpa', this.value)" placeholder="3.85/4.0">
-                    </div>
-                </div>
-            </div>
-        </div>
-    `,
-      )
-      .join("");
-  }
-
-  function updateEducation(index, field, value) {
-    resumeData.education[index][field] = value;
-    updatePreview();
-    renderEducationEntries();
-  }
-
-  function removeEducation(index) {
-    resumeData.education.splice(index, 1);
-    renderEducationEntries();
-    updatePreview();
-  }
-
-  function addProjectEntry() {
-    const entry = {
-      id: Date.now(),
-      title: "",
-      description: "",
-      tech_stack: "",
-      github_link: "",
-      demo_link: "",
-    };
-
-    resumeData.projects.push(entry);
-    renderProjectEntries();
-  }
-
-  function renderProjectEntries() {
-    const container = document.getElementById("projects-entries");
-    container.innerHTML = resumeData.projects
-      .map(
-        (proj, index) => `
-        <div class="entry-card">
-            <div class="entry-card-header">
-                <div class="entry-card-title">${proj.title || "Project"}</div>
-                <button class="btn-remove" onclick="removeProject(${index})">Remove</button>
-            </div>
-            <div class="form-group">
-                <div class="form-row full-width">
-                    <div class="form-column full-width">
-                        <label>Project Title</label>
-                        <input type="text" class="form-input" value="${proj.title}" onchange="updateProject(${index}, 'title', this.value)">
-                    </div>
-                </div>
-                <div class="form-row full-width">
-                    <div class="form-column full-width">
-                        <label>Description</label>
-                        <textarea class="form-textarea" onchange="updateProject(${index}, 'description', this.value)">${proj.description}</textarea>
-                    </div>
-                </div>
-                <div class="form-row">
-                    <div class="form-column">
-                        <label>Technologies</label>
-                        <input type="text" class="form-input" value="${proj.tech_stack}" onchange="updateProject(${index}, 'tech_stack', this.value)" placeholder="Python, React, MongoDB...">
-                    </div>
-                    <div class="form-column">
-                        <label>GitHub Link</label>
-                        <input type="url" class="form-input" value="${proj.github_link}" onchange="updateProject(${index}, 'github_link', this.value)">
-                    </div>
-                </div>
-                <div class="form-row">
-                    <div class="form-column">
-                        <label>Demo Link</label>
-                        <input type="url" class="form-input" value="${proj.demo_link}" onchange="updateProject(${index}, 'demo_link', this.value)">
-                    </div>
-                </div>
-            </div>
-        </div>
-    `,
-      )
-      .join("");
-  }
-
-  function updateProject(index, field, value) {
-    resumeData.projects[index][field] = value;
-    updatePreview();
-    renderProjectEntries();
-  }
-
-  function removeProject(index) {
-    resumeData.projects.splice(index, 1);
-    renderProjectEntries();
-    updatePreview();
-  }
-
-  function addSkill() {
-    const input = document.getElementById("skill-input");
-    const skill = input.value.trim();
-
-    if (skill && !resumeData.skills.includes(skill)) {
-      resumeData.skills.push(skill);
-      input.value = "";
-      renderSkills();
-      updatePreview();
-    }
-  }
-
-  function renderSkills() {
-    const container = document.getElementById("skills-list");
-    container.innerHTML = resumeData.skills
-      .map(
-        (skill) => `
-        <div class="skill-tag">
-            ${skill}
-            <button onclick="removeSkill('${skill}')">✕</button>
-        </div>
-    `,
-      )
-      .join("");
-  }
-
-  function removeSkill(skill) {
-    resumeData.skills = resumeData.skills.filter((s) => s !== skill);
-    renderSkills();
-    updatePreview();
-  }
-
-  function updatePreview() {
-    // Update JSON view
-    document.getElementById("json-display").textContent = JSON.stringify(
-      resumeData,
-      null,
-      2,
-    );
-
-    // Update HTML preview (simplified)
-    const preview = document.getElementById("html-preview");
-    preview.innerHTML = `
-        <h4>${resumeData.personal.full_name || "Your Name"}</h4>
-        <p>${resumeData.personal.email} | ${resumeData.personal.phone || "Phone"} | ${resumeData.personal.location || "Location"}</p>
-        
-        ${resumeData.summary ? `<p><strong>Summary:</strong> ${resumeData.summary}</p>` : ""}
-        
-        ${
-          resumeData.experience.length > 0
-            ? `
-            <h5>Experience</h5>
-            ${resumeData.experience
-              .map(
-                (exp) => `
-                <p><strong>${exp.job_title}</strong> @ ${exp.company}</p>
-                <p>${exp.description}</p>
-            `,
-              )
-              .join("")}
-        `
-            : ""
-        }
-        
-        ${
-          resumeData.projects.length > 0
-            ? `
-            <h5>Projects</h5>
-            ${resumeData.projects
-              .map(
-                (proj) => `
-                <p><strong>${proj.title}</strong></p>
-                <p>${proj.description}</p>
-            `,
-              )
-              .join("")}
-        `
-            : ""
-        }
-        
-        ${
-          resumeData.skills.length > 0
-            ? `
-            <p><strong>Skills:</strong> ${resumeData.skills.join(", ")}</p>
-        `
-            : ""
-        }
-    `;
-  }
-
-  function switchTab(tabId) {
-    document
-      .querySelectorAll(".tab-button")
-      .forEach((btn) => btn.classList.remove("active"));
-    document
-      .querySelectorAll(".preview-content")
-      .forEach((content) => content.classList.remove("active"));
-
-    event.target.classList.add("active");
-    document.getElementById(tabId).classList.add("active");
-  }
-
-  function validateResume() {
-    console.log("Validating resume...");
-    // TODO: Call validation API
-  }
-
-  function exportResume() {
-    // TODO: Show export options (PDF, ATS format, etc.)
-    console.log("Exporting resume...");
-  }
-
-  function clearResume() {
-    if (confirm("Clear all resume data?")) {
-      resumeData = {
-        personal: {
-          full_name: "",
-          email: "",
-          phone: "",
-          location: "",
-          website: "",
-          linkedin: "",
-        },
-        summary: "",
-        education: [],
-        experience: [],
-        projects: [],
-        skills: [],
-      };
-
-      // Clear form inputs
-      [
-        "fullName",
-        "email",
-        "phone",
-        "location",
-        "website",
-        "linkedin",
-        "summary",
-      ].forEach((id) => {
-        const el = document.getElementById(id);
-        if (el) el.value = "";
-      });
-
-      renderExperienceEntries();
-      renderEducationEntries();
-      renderProjectEntries();
-      renderSkills();
-      updatePreview();
-    }
-  }
-
-  function closeValidationModal() {
-    document.getElementById("validation-modal").classList.remove("active");
-  }
-
-  // Allow Enter key to add skills
-  document.addEventListener("DOMContentLoaded", function () {
-    const skillInput = document.getElementById("skill-input");
-    if (skillInput) {
-      skillInput.addEventListener("keypress", function (e) {
-        if (e.key === "Enter") {
-          addSkill();
-        }
-      });
-    }
-  });
+  syncInputsFromState();
+})();
 </script>
 {% endblock %}

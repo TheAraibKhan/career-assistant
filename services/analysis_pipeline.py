@@ -21,7 +21,7 @@ from __future__ import annotations
 import json
 import re
 from datetime import datetime
-from typing import Any
+from typing import Any, Optional
 
 # helpers 
 
@@ -265,7 +265,7 @@ def run_full_pipeline(
     parse_result: dict,
     ats_result: dict,
     quality_score: int,
-    target_role: str | None = None,
+    target_role: Optional[str] = None,
 ) -> dict:
     """
     Computes all derived metrics and writes them to:
@@ -340,11 +340,17 @@ def run_full_pipeline(
             ),
         )
 
-    # 3. Persist skill_gap_analysis 
+    # 3. Persist skill_gap_analysis (unified dict format compatible with SkillGapAnalyzer & features_routes)
     priority_gaps    = _derive_priority_gaps(skills, ats_result, parse_result)
     current_skills_j = _jdump(skills)
     required_j       = _jdump(_COMMON_REQUIRED_SKILLS)
-    gaps_j           = _jdump(priority_gaps)
+    unified_gaps_payload = {
+        "core_gaps": [{"skill": g, "importance": "high", "why": "Identified from your resume analysis"} for g in priority_gaps],
+        "supporting_gaps": [],
+        "strengths": list(skills or []),
+        "summary": f"Identified {len(priority_gaps)} priority skills to strengthen." if priority_gaps else "No critical skill gaps flagged from this resume.",
+    }
+    gaps_j           = _jdump(unified_gaps_payload)
 
     # Estimated weeks: 2 weeks per priority gap (rough but consistent)
     estimated_weeks = len(priority_gaps) * 2
@@ -474,12 +480,7 @@ def run_full_pipeline(
     except Exception as _goal_err:
         pass  # user_goals table may not exist in older DBs — non-fatal
 
-    db.connection.commit() if hasattr(db, "connection") else None
-
-    try:
-        db.execute("SELECT 1")   # triggers implicit commit in sqlite3 Row
-    except Exception:
-        pass
+    db.commit()
 
     return {
         "ats_score": ats_score,

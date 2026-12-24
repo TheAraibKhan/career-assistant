@@ -1,569 +1,648 @@
-"""
-Feature page routes — Phase 2.
-Each feature page is now wired to the user's live data from the database.
-Unauthenticated users see the public version (static content).
-Authenticated users see their own data overlaid on the same page.
-"""
-
-from flask import Blueprint, render_template, session, jsonify, request
-from functools import wraps
-from database.db import get_db
+"""Career Intelligence Features Blueprint - Target Role, Skill Gap, Resume Health, Confidence, Timeline, Check-in, Decisions, Readiness."""
 import json
 from datetime import datetime, timedelta
-
-features_bp = Blueprint("features", __name__, url_prefix="/features")
-
-
-# helpers 
-
-def _uid():
-    return session.get("user_id")
-
-
-def _get_user_resume_snapshot(db, user_id):
-    """Return the most recent resume analysis snapshot for a user."""
-    row = db.execute(
-        """
-        SELECT id, name, readiness_score, confidence_score,
-               resume_parsed_skills, strengths, gaps,
-               recommendation, created_at
-        FROM submissions
-        WHERE user_id = ?
-        ORDER BY created_at DESC
-        LIMIT 1
-        """,
-        (user_id,),
-    ).fetchone()
-    return dict(row) if row else None
-
-
-def _get_resume_history(db, user_id, limit=10):
-    """Return a user's resume submission history (score over time)."""
-    rows = db.execute(
-        """
-        SELECT id, name, readiness_score, confidence_score, created_at
-        FROM submissions
-        WHERE user_id = ?
-        ORDER BY created_at ASC
-        LIMIT ?
-        """,
-        (user_id, limit),
-    ).fetchall()
-    return [dict(r) for r in rows]
-
-
-def _parse_json_field(raw, default=None):
-    if default is None:
-        default = []
-    if not raw:
-        return default
-    try:
-        val = json.loads(raw)
-        return val if isinstance(val, (list, dict)) else default
-    except Exception:
-        # Fall back: treat as comma-separated string
-        if isinstance(raw, str):
-            return [s.strip() for s in raw.split(",") if s.strip()]
-        return default
-
-
-def _get_skill_gap(db, user_id):
-    """Return skill gap record if it exists."""
-    row = db.execute(
-        "SELECT * FROM skill_gap_analysis WHERE user_id = ?", (user_id,)
-    ).fetchone()
-    return dict(row) if row else None
-
-
-def _get_resume_health(db, user_id):
-    row = db.execute(
-        "SELECT * FROM resume_health WHERE user_id = ?", (user_id,)
-    ).fetchone()
-    return dict(row) if row else None
-
-
-def _get_quick_analysis(db, user_id):
-    """Return most recent quick (text-paste) analysis."""
-    try:
-        # Ensure the table exists (created lazily by the analyze endpoint)
-        db.execute(
-            """CREATE TABLE IF NOT EXISTS quick_analyses (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                user_id TEXT,
-                resume_text TEXT,
-                target_role TEXT,
-                ats_score INTEGER,
-                overall_score INTEGER,
-                skills_found TEXT,
-                recommendations TEXT,
-                created_at TEXT NOT NULL
-            )"""
-        )
-        row = db.execute(
-            """
-            SELECT ats_score, overall_score, skills_found, recommendations,
-                   target_role, created_at
-            FROM quick_analyses
-            WHERE user_id = ?
-            ORDER BY created_at DESC
-            LIMIT 1
-            """,
-            (user_id,),
-        ).fetchone()
-        return dict(row) if row else None
-    except Exception:
-        return None
-
-
-# ATS Detection 
-
-@features_bp.route("/ats-detection")
-def ats_detection():
-    uid = _uid()
-    user_data = None
-
-    if uid:
-        db = get_db()
-        snapshot = _get_user_resume_snapshot(db, uid)
-        health = _get_resume_health(db, uid)
-        quick = _get_quick_analysis(db, uid)
-
-        if snapshot or health or quick:
-            ats_score = None
-            skills = []
-            blockers = []
-            strengths = []
-            analyzed_at = None
-
-            if health:
-                ats_score = health.get("ats_score")
-                analyzed_at = health.get("last_analyzed_at")
-                blockers = _parse_json_field(health.get("suggestions"))
-
-            if snapshot:
-                if ats_score is None:
-                    ats_score = snapshot.get("confidence_score")
-                skills = _parse_json_field(snapshot.get("resume_parsed_skills"))
-                strengths = _parse_json_field(snapshot.get("strengths"))
-                if not blockers:
-                    blockers = _parse_json_field(snapshot.get("gaps"))
-                if not analyzed_at:
-                    analyzed_at = snapshot.get("created_at")
-
-            if quick and ats_score is None:
-                ats_score = quick.get("ats_score")
-                if not skills:
-                    skills = _parse_json_field(quick.get("skills_found"))
-
-            # Human-readable level
-            if ats_score is not None:
-                if ats_score >= 75:
-                    level = "readable"
-                    level_label = "Systems can read this clearly"
-                elif ats_score >= 50:
-                    level = "partial"
-                    level_label = "Some sections may not parse correctly"
-                else:
-                    level = "needs_work"
-                    level_label = "Structural changes will help readability"
-            else:
-                level = None
-                level_label = None
-
-            user_data = {
-                "ats_score": ats_score,
-                "level": level,
-                "level_label": level_label,
-                "skills": skills[:12],
-                "skill_count": len(skills),
-                "blockers": blockers[:4],
-                "strengths": strengths[:4],
-                "analyzed_at": analyzed_at,
-                "has_data": True,
-            }
-
-    return render_template("features/ats_detection.html", user_data=user_data)
-
-
-# Gap Analysis 
-
-@features_bp.route("/gap-analysis")
-def gap_analysis():
-    uid = _uid()
-    user_data = None
-
-    if uid:
-        db = get_db()
-        gap_row = _get_skill_gap(db, uid)
-        snapshot = _get_user_resume_snapshot(db, uid)
-
-        if gap_row or snapshot:
-            current_skills = []
-            gap_skills = []
-            priority_gaps = []
-            target_role = None
-            estimated_weeks = None
-
-            if gap_row:
-                current_skills = _parse_json_field(gap_row.get("current_skills"))
-                gap_skills = _parse_json_field(gap_row.get("required_skills"))
-                priority_gaps = _parse_json_field(gap_row.get("priority_gaps"))
-                estimated_weeks = gap_row.get("estimated_learning_weeks")
-
-            if snapshot:
-                if not current_skills:
-                    current_skills = _parse_json_field(snapshot.get("resume_parsed_skills"))
-                if not gap_skills:
-                    gap_skills = _parse_json_field(snapshot.get("gaps"))
-                target_role = snapshot.get("recommendation")
-
-            gap_count = len(priority_gaps) if priority_gaps else len(gap_skills)
-            coverage = 0
-            total = len(current_skills) + gap_count
-            if total > 0:
-                coverage = round(len(current_skills) / total * 100)
-
-            user_data = {
-                "current_skills": current_skills[:10],
-                "gap_skills": gap_skills[:8],
-                "priority_gaps": priority_gaps[:5] if priority_gaps else gap_skills[:5],
-                "target_role": target_role,
-                "gap_count": gap_count,
-                "skill_coverage": coverage,
-                "estimated_weeks": estimated_weeks,
-                "has_data": True,
-            }
-
-    return render_template("features/gap_analysis.html", user_data=user_data)
-
-
-# Recruiter Perspective 
-
-@features_bp.route("/recruiter-perspective")
-def recruiter_perspective():
-    uid = _uid()
-    user_data = None
-
-    if uid:
-        db = get_db()
-        snapshot = _get_user_resume_snapshot(db, uid)
-        health = _get_resume_health(db, uid)
-
-        if snapshot or health:
-            formatting_score = None
-            keyword_score = None
-            content_score = None
-            overall = None
-            strengths = []
-            gaps = []
-            name = None
-            analyzed_at = None
-
-            if health:
-                formatting_score = health.get("formatting_score")
-                keyword_score = health.get("keyword_score")
-                content_score = health.get("content_completeness")
-                overall = health.get("overall_health")
-                analyzed_at = health.get("last_analyzed_at")
-
-            if snapshot:
-                name = snapshot.get("name") or snapshot.get("recommendation", "your profile")
-                strengths = _parse_json_field(snapshot.get("strengths"))
-                gaps = _parse_json_field(snapshot.get("gaps"))
-                if overall is None:
-                    overall = snapshot.get("readiness_score")
-                if not analyzed_at:
-                    analyzed_at = snapshot.get("created_at")
-
-            # Derive sections clarity status from scores
-            sections = []
-            if formatting_score is not None:
-                sections.append({
-                    "label": "Layout & Spacing",
-                    "score": formatting_score,
-                    "status": "clear" if formatting_score >= 70 else "needs_attention",
-                })
-            if keyword_score is not None:
-                sections.append({
-                    "label": "Keyword Density",
-                    "score": keyword_score,
-                    "status": "clear" if keyword_score >= 60 else "needs_attention",
-                })
-            if content_score is not None:
-                sections.append({
-                    "label": "Section Completeness",
-                    "score": content_score,
-                    "status": "clear" if content_score >= 65 else "needs_attention",
-                })
-
-            user_data = {
-                "overall_score": overall,
-                "formatting_score": formatting_score,
-                "keyword_score": keyword_score,
-                "content_score": content_score,
-                "sections": sections,
-                "strengths": strengths[:4],
-                "gaps": gaps[:4],
-                "profile_label": name,
-                "analyzed_at": analyzed_at,
-                "has_data": bool(health or snapshot),
-            }
-
-    return render_template("features/recruiter_perspective.html", user_data=user_data)
-
-
-# Bullet Impact 
-
-@features_bp.route("/bullet-impact")
-def bullet_impact():
-    uid = _uid()
-    user_data = None
-
-    if uid:
-        db = get_db()
-        # Use resume history to show evolution
-        history = _get_resume_history(db, uid, limit=6)
-        snapshot = _get_user_resume_snapshot(db, uid)
-
-        if history or snapshot:
-            # Score progression (readiness_score over time as proxy for bullet quality trend)
-            score_timeline = [
-                {"date": r["created_at"][:10], "score": r["readiness_score"] or 0}
-                for r in history
-                if r.get("readiness_score") is not None
-            ]
-
-            current_score = None
-            skills = []
-            gaps = []
-            version_count = len(history)
-
-            if snapshot:
-                current_score = snapshot.get("readiness_score")
-                skills = _parse_json_field(snapshot.get("resume_parsed_skills"))
-                gaps = _parse_json_field(snapshot.get("gaps"))
-
-            # Derive improvement since first version
-            improvement = None
-            if len(score_timeline) >= 2:
-                first = score_timeline[0]["score"]
-                latest = score_timeline[-1]["score"]
-                improvement = latest - first
-
-            # Classify current bullet quality stage
-            stage = None
-            stage_label = None
-            if current_score is not None:
-                if current_score >= 75:
-                    stage = "outcome"
-                    stage_label = "Your descriptions are outcome-focused"
-                elif current_score >= 50:
-                    stage = "developing"
-                    stage_label = "Moving from responsibility to outcome language"
-                else:
-                    stage = "responsibility"
-                    stage_label = "Currently describing responsibilities — ready to evolve"
-
-            user_data = {
-                "current_score": current_score,
-                "version_count": version_count,
-                "score_timeline": score_timeline,
-                "improvement": improvement,
-                "stage": stage,
-                "stage_label": stage_label,
-                "skills": skills[:8],
-                "gaps_to_address": gaps[:4],
-                "has_data": bool(history or snapshot),
-            }
-
-    return render_template("features/bullet_impact.html", user_data=user_data)
-
-
-# Formatting Guidance 
-
-@features_bp.route("/formatting-guidance")
-def formatting_guidance():
-    uid = _uid()
-    user_data = None
-
-    if uid:
-        db = get_db()
-        health = _get_resume_health(db, uid)
-        snapshot = _get_user_resume_snapshot(db, uid)
-
-        if health or snapshot:
-            formatting_score = None
-            checklist = {}
-            analyzed_at = None
-            suggestions = []
-
-            if health:
-                formatting_score = health.get("formatting_score")
-                analyzed_at = health.get("last_analyzed_at")
-                suggestions = _parse_json_field(health.get("suggestions"))
-
-            if snapshot and not analyzed_at:
-                analyzed_at = snapshot.get("created_at")
-
-            # Derive checklist from score bands
-            if formatting_score is not None:
-                checklist = {
-                    "font_consistency": formatting_score >= 70,
-                    "spacing": formatting_score >= 60,
-                    "margins": formatting_score >= 55,
-                    "no_tables_images": formatting_score >= 65,
-                    "section_clarity": formatting_score >= 50,
-                }
-
-            grade = None
-            grade_label = None
-            if formatting_score is not None:
-                if formatting_score >= 80:
-                    grade = "A"
-                    grade_label = "Presentation is clean and clear"
-                elif formatting_score >= 65:
-                    grade = "B"
-                    grade_label = "Good structure, a few things to tighten"
-                elif formatting_score >= 50:
-                    grade = "C"
-                    grade_label = "Readable but some friction for the reader"
-                else:
-                    grade = "D"
-                    grade_label = "Formatting is creating friction — worth fixing"
-
-            user_data = {
-                "formatting_score": formatting_score,
-                "grade": grade,
-                "grade_label": grade_label,
-                "checklist": checklist,
-                "suggestions": suggestions[:5],
-                "analyzed_at": analyzed_at,
-                "has_data": bool(health or snapshot),
-            }
-
-    return render_template("features/formatting_guidance.html", user_data=user_data)
-
-
-# Career Readiness 
-
-@features_bp.route("/career-readiness")
-def career_readiness():
-    uid = _uid()
-    user_data = None
-
-    if uid:
-        db = get_db()
-        history = _get_resume_history(db, uid, limit=12)
-        snapshot = _get_user_resume_snapshot(db, uid)
-        confidence = db.execute(
-            "SELECT * FROM confidence_index WHERE user_id = ?", (uid,)
-        ).fetchone()
-        confidence = dict(confidence) if confidence else None
-
-        if history or snapshot or confidence:
-            score_timeline = [
-                {"date": r["created_at"][:10], "score": r["readiness_score"] or 0}
-                for r in history
-                if r.get("readiness_score") is not None
-            ]
-
-            current_score = None
-            trend = "stable"
-            improvement_total = None
-            resume_strength = None
-            skill_readiness = None
-            market_alignment = None
-            version_count = len(history)
-
-            if confidence:
-                current_score = confidence.get("overall_score")
-                trend = confidence.get("trend", "stable")
-                resume_strength = confidence.get("resume_strength")
-                skill_readiness = confidence.get("skill_readiness")
-                market_alignment = confidence.get("market_alignment")
-
-            if snapshot and current_score is None:
-                current_score = snapshot.get("readiness_score")
-
-            if len(score_timeline) >= 2:
-                improvement_total = (
-                    score_timeline[-1]["score"] - score_timeline[0]["score"]
-                )
-                if improvement_total > 3:
-                    trend = "improving"
-                elif improvement_total < -3:
-                    trend = "declining"
-                else:
-                    trend = "stable"
-
-            # Determine tier label (no emojis, no pressure)
-            tier = None
-            tier_label = None
-            next_step = None
-            if current_score is not None:
-                if current_score >= 76:
-                    tier = "well_developed"
-                    tier_label = "Well-Developed"
-                    next_step = "Keep submitting updated versions as you grow."
-                elif current_score >= 61:
-                    tier = "solid"
-                    tier_label = "Solid"
-                    next_step = "Focus on bullet clarity and role alignment."
-                elif current_score >= 41:
-                    tier = "building"
-                    tier_label = "Building"
-                    next_step = "Work on skill alignment and content structure."
-                else:
-                    tier = "early_stage"
-                    tier_label = "Early Stage"
-                    next_step = "Start with structure and readability first."
-
-            user_data = {
-                "current_score": current_score,
-                "tier": tier,
-                "tier_label": tier_label,
-                "next_step": next_step,
-                "trend": trend,
-                "improvement_total": improvement_total,
-                "version_count": version_count,
-                "score_timeline": score_timeline,
-                "resume_strength": resume_strength,
-                "skill_readiness": skill_readiness,
-                "market_alignment": market_alignment,
-                "has_data": bool(score_timeline or current_score),
-            }
-
-    return render_template("features/career_readiness.html", user_data=user_data)
-
-
-# JSON API endpoints (for AJAX data refresh on feature pages) 
-
-@features_bp.route("/api/user-snapshot")
-def api_user_snapshot():
-    """Returns all key user metrics as JSON for JS-powered data panels."""
-    uid = _uid()
-    if not uid:
-        return jsonify({"authenticated": False})
-
-    db = get_db()
-    snapshot = _get_user_resume_snapshot(db, uid)
-    health = _get_resume_health(db, uid)
-    gap = _get_skill_gap(db, uid)
-    history = _get_resume_history(db, uid, limit=10)
-    confidence = db.execute(
-        "SELECT * FROM confidence_index WHERE user_id = ?", (uid,)
-    ).fetchone()
-
-    return jsonify({
-        "authenticated": True,
-        "snapshot": snapshot,
-        "health": dict(health) if health else None,
-        "gap": dict(gap) if gap else None,
-        "confidence": dict(confidence) if confidence else None,
-        "history_count": len(history),
-        "score_timeline": [
-            {"date": r["created_at"][:10], "score": r["readiness_score"] or 0}
-            for r in history
-            if r.get("readiness_score") is not None
+from flask import Blueprint, render_template, request, redirect, url_for, jsonify, flash
+from database.db import get_db
+from services.auth_service import login_required, get_authenticated_user_id
+from services.profile_service import get_user_profile
+from services.skill_gap_analyzer import SkillGapAnalyzer, normalize_priority_gaps
+
+features_bp = Blueprint('features', __name__, url_prefix='/features')
+
+ROLE_CATALOG = {
+    'frontend-engineer': {
+        'id': 'frontend-engineer',
+        'title': 'Frontend Engineer',
+        'category': 'Engineering',
+        'summary': 'Build fast, accessible web applications using modern JavaScript, React, CSS architecture, and browser performance fundamentals.',
+        'salary_range': '₹6–18 LPA (India) / $75k–$135k (Global remote)',
+        'demand': 'High',
+        'core_skills': ['JavaScript', 'React', 'HTML/CSS', 'Git', 'REST APIs', 'Testing'],
+        'bonus_skills': ['TypeScript', 'Web Performance', 'Accessibility', 'Next.js'],
+        'milestones': [
+            {'day': 30, 'title': 'Core UI & JavaScript fluency', 'detail': 'Master DOM, ES6+, responsive CSS, and ship 2 interactive web tools.'},
+            {'day': 60, 'title': 'Production React & API integration', 'detail': 'Build a full-featured app with routing, state, error states, and clean component structure.'},
+            {'day': 90, 'title': 'Testing, accessibility & portfolio launch', 'detail': 'Add unit/component tests, hit 95+ Lighthouse accessibility, polish README, and apply.'},
         ],
-    })
+    },
+    'backend-engineer': {
+        'id': 'backend-engineer',
+        'title': 'Backend Software Engineer',
+        'category': 'Engineering',
+        'summary': 'Design APIs, data models, authentication, background jobs, and reliable server-side systems.',
+        'salary_range': '₹7–22 LPA (India) / $85k–$150k (Global remote)',
+        'demand': 'Very High',
+        'core_skills': ['Python', 'SQL', 'REST APIs', 'Data Structures', 'Git', 'System Design'],
+        'bonus_skills': ['Docker', 'PostgreSQL', 'Redis', 'CI/CD'],
+        'milestones': [
+            {'day': 30, 'title': 'Language, Git & SQL foundations', 'detail': 'Build CLI and CRUD services with clean queries and relational schema design.'},
+            {'day': 60, 'title': 'Production REST API & auth', 'detail': 'Ship a documented API with authentication, validation, pagination, and automated tests.'},
+            {'day': 90, 'title': 'Deployment & system design basics', 'detail': 'Containerize with Docker, deploy live, and practice caching and indexing trade-offs.'},
+        ],
+    },
+    'data-analyst': {
+        'id': 'data-analyst',
+        'title': 'Data Analyst',
+        'category': 'Data & Analytics',
+        'summary': 'Turn raw business data into clean SQL queries, dashboards, and actionable recommendations stakeholders trust.',
+        'salary_range': '₹5–14 LPA (India) / $65k–$115k (Global remote)',
+        'demand': 'High',
+        'core_skills': ['SQL', 'Excel', 'Python', 'Statistics', 'Data Visualization', 'Communication'],
+        'bonus_skills': ['Pandas', 'Tableau', 'Power BI', 'A/B Testing'],
+        'milestones': [
+            {'day': 30, 'title': 'Advanced SQL & spreadsheet modeling', 'detail': 'Practice joins, window functions, CTEs, and clean cohort analysis.'},
+            {'day': 60, 'title': 'Python analysis & dashboarding', 'detail': 'Analyze 2 public datasets end-to-end and present an executive-ready visual summary.'},
+            {'day': 90, 'title': 'Business case portfolio & storytelling', 'detail': 'Publish 3 case studies framing problem, query/approach, insight, and decision.'},
+        ],
+    },
+    'ml-data-scientist': {
+        'id': 'ml-data-scientist',
+        'title': 'Machine Learning / Data Scientist',
+        'category': 'Data & Analytics',
+        'summary': 'Build, evaluate, and deploy statistical and machine learning models grounded in rigorous validation.',
+        'salary_range': '₹8–24 LPA (India) / $95k–$160k (Global remote)',
+        'demand': 'High',
+        'core_skills': ['Python', 'Statistics', 'Machine Learning', 'SQL', 'Pandas', 'Model Evaluation'],
+        'bonus_skills': ['Scikit-Learn', 'PyTorch', 'Docker', 'MLOps'],
+        'milestones': [
+            {'day': 30, 'title': 'Math, Python data stack & SQL', 'detail': 'Solidify probability, hypothesis testing, pandas, and feature cleaning.'},
+            {'day': 60, 'title': 'Supervised ML & disciplined evaluation', 'detail': 'Build 2 end-to-end pipelines comparing baselines with proper cross-validation.'},
+            {'day': 90, 'title': 'Deployed model & technical writeup', 'detail': 'Wrap a model behind an API or Streamlit dashboard and document failure modes.'},
+        ],
+    },
+    'product-analyst': {
+        'id': 'product-analyst',
+        'title': 'Product Manager / Analyst',
+        'category': 'Product & Business',
+        'summary': 'Define metrics, run user research, prioritize roadmaps, and align engineering and design around measurable outcomes.',
+        'salary_range': '₹7–20 LPA (India) / $85k–$145k (Global remote)',
+        'demand': 'Moderate–High',
+        'core_skills': ['User Research', 'SQL', 'Product Strategy', 'Data Analysis', 'Communication', 'Wireframing'],
+        'bonus_skills': ['A/B Testing', 'Figma', 'Analytics Tools', 'Agile'],
+        'milestones': [
+            {'day': 30, 'title': 'Product metrics & customer interviews', 'detail': 'Learn funnel/retention metrics and conduct 3 structured problem interviews.'},
+            {'day': 60, 'title': 'PRDs & data-backed teardowns', 'detail': 'Write 2 crisp product specs with clear user stories, edge cases, and success criteria.'},
+            {'day': 90, 'title': 'Portfolio of case studies & execution', 'detail': 'Publish 2 product teardowns with metric trees and prioritized roadmap trade-offs.'},
+        ],
+    },
+    'ui-ux-designer': {
+        'id': 'ui-ux-designer',
+        'title': 'UI/UX Product Designer',
+        'category': 'Design',
+        'summary': 'Research user workflows, design accessible interfaces and design systems, and validate prototypes before engineering builds.',
+        'salary_range': '₹5–16 LPA (India) / $70k–$125k (Global remote)',
+        'demand': 'Moderate–High',
+        'core_skills': ['Figma', 'User Research', 'Wireframing', 'Prototyping', 'Design Systems', 'Accessibility'],
+        'bonus_skills': ['HTML/CSS', 'Usability Testing', 'Interaction Design'],
+        'milestones': [
+            {'day': 30, 'title': 'Typography, layout & component systems', 'detail': 'Rebuild 2 real product flows in Figma with clear spacing and accessible contrast.'},
+            {'day': 60, 'title': 'Research-backed case studies', 'detail': 'Conduct usability tests, synthesize findings, and iterate on a complex multi-step flow.'},
+            {'day': 90, 'title': 'Crafted portfolio & handoff polish', 'detail': 'Publish 2–3 concise case studies emphasizing decisions, constraints, and outcomes.'},
+        ],
+    },
+}
+
+
+def _compute_role_match(user_skills, role):
+    """Compare user's recorded skills against a catalog role."""
+    user_lower = [str(s).lower().strip() for s in (user_skills or []) if str(s).strip()]
+    matched = []
+    missing_core = []
+    missing_bonus = []
+
+    def _has(skill_name):
+        s_low = skill_name.lower()
+        tokens = [t for t in s_low.replace('/', ' ').replace('-', ' ').split() if len(t) > 1]
+        return any(
+            s_low in u or u in s_low or any(tok in u for tok in tokens)
+            for u in user_lower
+        )
+
+    for s in role['core_skills']:
+        if _has(s):
+            matched.append(s)
+        else:
+            missing_core.append(s)
+
+    for s in role['bonus_skills']:
+        if _has(s):
+            matched.append(s)
+        else:
+            missing_bonus.append(s)
+
+    score = int((len(matched) / max(1, len(role['core_skills']) + 2)) * 100)
+    score = min(100, score)
+    return {
+        'score': score,
+        'matched': matched,
+        'missing_core': missing_core,
+        'missing_bonus': missing_bonus,
+    }
+
+
+def _infer_role_id_from_profile(profile):
+    text = ' '.join([
+        str(profile['user'].get('career_interest') or ''),
+        ' '.join(profile['profile'].get('interests') or []),
+        ' '.join(profile['profile'].get('goals') or []),
+        ' '.join(profile['profile'].get('skills') or []),
+    ]).lower()
+    if any(k in text for k in ['front', 'react', 'ui', 'web dev']):
+        return 'frontend-engineer'
+    if any(k in text for k in ['backend', 'api', 'python', 'node', 'flask', 'django', 'software', 'code', 'engineer']):
+        return 'backend-engineer'
+    if any(k in text for k in ['machine learning', 'ml', 'data scien', 'ai']):
+        return 'ml-data-scientist'
+    if any(k in text for k in ['data', 'sql', 'analyst']):
+        return 'data-analyst'
+    if any(k in text for k in ['design', 'ux', 'figma']):
+        return 'ui-ux-designer'
+    if any(k in text for k in ['product', 'management', 'business']):
+        return 'product-analyst'
+    return 'backend-engineer'
+
+
+def _get_active_target_role(db, uid, profile):
+    row = db.execute('SELECT target_role FROM career_timeline WHERE user_id = ?', (uid,)).fetchone()
+    role_id = None
+    if row and row['target_role']:
+        raw = row['target_role'].lower().strip()
+        if raw in ROLE_CATALOG:
+            role_id = raw
+        else:
+            for rid, rdata in ROLE_CATALOG.items():
+                if raw in rdata['title'].lower() or rid in raw:
+                    role_id = rid
+                    break
+    if not role_id:
+        role_id = _infer_role_id_from_profile(profile)
+    return ROLE_CATALOG.get(role_id, ROLE_CATALOG['backend-engineer'])
+
+
+@features_bp.route('/dashboard')
+@login_required
+def features_dashboard():
+    return redirect(url_for('career_ai.dashboard'))
+
+
+@features_bp.route('/launch')
+@login_required
+def launch():
+    user_id = get_authenticated_user_id()
+    profile = get_user_profile(user_id)
+    return render_template('features/launch.html', profile=profile, roles=ROLE_CATALOG)
+
+
+@features_bp.route('/target-role', methods=['GET', 'POST'])
+@login_required
+def target_role():
+    user_id = get_authenticated_user_id()
+    uid = str(user_id)
+    profile = get_user_profile(user_id)
+    db = get_db()
+
+    if request.method == 'POST':
+        selected_id = request.form.get('role_id', '').strip()
+        if selected_id in ROLE_CATALOG:
+            now = datetime.utcnow().isoformat()
+            existing = db.execute('SELECT id FROM career_timeline WHERE user_id = ?', (uid,)).fetchone()
+            role_title = ROLE_CATALOG[selected_id]['title']
+            if existing:
+                db.execute('UPDATE career_timeline SET target_role = ?, updated_at = ? WHERE user_id = ?', (role_title, now, uid))
+            else:
+                db.execute(
+                    '''INSERT INTO career_timeline (user_id, target_role, current_level, timeline_months, created_at, updated_at)
+                       VALUES (?, ?, ?, 6, ?, ?)''',
+                    (uid, role_title, profile['user'].get('experience_level', 'beginner'), now, now)
+                )
+            db.commit()
+            flash(f"Target role updated to {role_title}. Your gap analysis and timeline are now aligned.", 'success')
+            return redirect(url_for('features.target_role', role=selected_id))
+
+    selected_id = request.args.get('role')
+    if selected_id and selected_id in ROLE_CATALOG:
+        active_role = ROLE_CATALOG[selected_id]
+    else:
+        active_role = _get_active_target_role(db, uid, profile)
+
+    user_skills = profile['profile'].get('skills', []) + profile['resume_data'].get('skills_found', [])
+    matches = {rid: _compute_role_match(user_skills, r) for rid, r in ROLE_CATALOG.items()}
+    active_match = matches[active_role['id']]
+
+    return render_template(
+        'features/target_role.html',
+        profile=profile,
+        roles=ROLE_CATALOG,
+        active_role=active_role,
+        active_match=active_match,
+        matches=matches,
+    )
+
+
+@features_bp.route('/skill-gap', methods=['GET', 'POST'])
+@login_required
+def skill_gap():
+    user_id = get_authenticated_user_id()
+    uid = str(user_id)
+    profile = get_user_profile(user_id)
+    db = get_db()
+    active_role = _get_active_target_role(db, uid, profile)
+
+    if request.method == 'POST' and request.form.get('action') == 'recalculate':
+        merged_skills = list(dict.fromkeys(profile['profile'].get('skills', []) + profile['resume_data'].get('skills_found', [])))
+        SkillGapAnalyzer.analyze_gaps(
+            uid,
+            profile={
+                'career_goals': active_role['title'],
+                'interests': profile['profile'].get('interests', []),
+                'current_skills': merged_skills,
+            }
+        )
+        flash('Skill gap analysis recalculated against your active target role.', 'success')
+        return redirect(url_for('features.skill_gap'))
+
+    gap_data = SkillGapAnalyzer.get_gap_analysis(uid)
+    role_match = _compute_role_match(
+        profile['profile'].get('skills', []) + profile['resume_data'].get('skills_found', []),
+        active_role
+    )
+    if not gap_data:
+        # Build on-the-fly recommendation preview without crashing
+        role_title = active_role['title']
+        gap_data = {
+            'core_gaps': [{'skill': s, 'importance': 'critical', 'why': f'Core requirement for {role_title}'} for s in role_match['missing_core']],
+            'supporting_gaps': [{'skill': s, 'importance': 'high', 'why': f'Differentiator for {role_title}'} for s in role_match['missing_bonus']],
+            'strengths': role_match['matched'],
+            'summary': f"Based on your recorded skills, you match {len(role_match['matched'])} of {len(active_role['core_skills']) + 2} core benchmarks for {role_title}."
+        }
+
+    formatted_core = [SkillGapAnalyzer.format_gap_explanation(g) for g in gap_data.get('core_gaps', [])]
+    formatted_supporting = [SkillGapAnalyzer.format_gap_explanation(g) for g in gap_data.get('supporting_gaps', [])]
+
+    return render_template(
+        'features/skill_gap.html',
+        profile=profile,
+        active_role=active_role,
+        gap_data=gap_data,
+        core_gaps=formatted_core,
+        supporting_gaps=formatted_supporting,
+        role_match=role_match,
+    )
+
+
+@features_bp.route('/resume-health')
+@login_required
+def resume_health():
+    user_id = get_authenticated_user_id()
+    uid = str(user_id)
+    profile = get_user_profile(user_id)
+    db = get_db()
+
+    health_row = db.execute('SELECT * FROM resume_health WHERE user_id = ?', (uid,)).fetchone()
+    sections = db.execute('SELECT * FROM resume_sections WHERE user_id = ? ORDER BY priority DESC', (uid,)).fetchall()
+
+    health = dict(health_row) if health_row else None
+    if health and health.get('suggestions'):
+        try:
+            health['suggestions'] = json.loads(health['suggestions'])
+        except Exception:
+            health['suggestions'] = []
+
+    return render_template(
+        'features/resume_health.html',
+        profile=profile,
+        health=health,
+        sections=[dict(s) for s in sections],
+    )
+
+
+@features_bp.route('/career-confidence')
+@login_required
+def career_confidence():
+    user_id = get_authenticated_user_id()
+    uid = str(user_id)
+    profile = get_user_profile(user_id)
+    db = get_db()
+
+    stats = profile['stats']
+    resume_data = profile['resume_data']
+    resume_strength = int(resume_data.get('ats_score') or 0)
+    skills_count = len(profile['profile'].get('skills', []))
+    skill_readiness = min(100, skills_count * 14 + min(30, stats.get('tasks_completed', 0) * 6))
+    momentum = min(100, stats.get('current_streak', 0) * 12 + stats.get('tasks_completed', 0) * 8)
+    overall = int(round((resume_strength * 0.4) + (skill_readiness * 0.4) + (momentum * 0.2)))
+
+    trend = 'steady'
+    if overall >= 75:
+        trend = 'strong'
+    elif overall < 35:
+        trend = 'needs-focus'
+
+    now = datetime.utcnow().isoformat()
+    db.execute(
+        '''INSERT INTO confidence_index (user_id, resume_strength, skill_readiness, market_alignment, overall_score, trend, updated_at, created_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+           ON CONFLICT(user_id) DO UPDATE SET
+               resume_strength = excluded.resume_strength,
+               skill_readiness = excluded.skill_readiness,
+               market_alignment = excluded.market_alignment,
+               overall_score = excluded.overall_score,
+               trend = excluded.trend,
+               updated_at = excluded.updated_at''',
+        (uid, resume_strength, skill_readiness, momentum, overall, trend, now, now)
+    )
+    db.commit()
+
+    breakdown = {
+        'resume_strength': resume_strength,
+        'skill_readiness': skill_readiness,
+        'action_momentum': momentum,
+        'overall': overall,
+        'trend': trend,
+    }
+    return render_template('features/career_confidence.html', profile=profile, breakdown=breakdown)
+
+
+@features_bp.route('/career-timeline', methods=['GET', 'POST'])
+@login_required
+def career_timeline():
+    user_id = get_authenticated_user_id()
+    uid = str(user_id)
+    profile = get_user_profile(user_id)
+    db = get_db()
+
+    if request.method == 'POST':
+        target_role = request.form.get('target_role', '').strip()[:100]
+        current_level = request.form.get('current_level', 'beginner').strip()[:50]
+        try:
+            months = max(1, min(24, int(request.form.get('timeline_months', 6))))
+        except (ValueError, TypeError):
+            months = 6
+        now = datetime.utcnow().isoformat()
+        existing = db.execute('SELECT id FROM career_timeline WHERE user_id = ?', (uid,)).fetchone()
+        if existing:
+            db.execute(
+                'UPDATE career_timeline SET target_role = ?, current_level = ?, timeline_months = ?, updated_at = ? WHERE user_id = ?',
+                (target_role, current_level, months, now, uid)
+            )
+        else:
+            db.execute(
+                '''INSERT INTO career_timeline (user_id, current_role, current_level, target_role, timeline_months, created_at, updated_at)
+                   VALUES (?, ?, ?, ?, ?, ?, ?)''',
+                (uid, profile['user'].get('career_interest', ''), current_level, target_role, months, now, now)
+            )
+        db.commit()
+        flash('Career timeline saved.', 'success')
+        return redirect(url_for('features.career_timeline'))
+
+    row = db.execute('SELECT * FROM career_timeline WHERE user_id = ?', (uid,)).fetchone()
+    active_role = _get_active_target_role(db, uid, profile)
+    timeline = dict(row) if row else {
+        'target_role': active_role['title'],
+        'current_level': profile['user'].get('experience_level', 'beginner'),
+        'timeline_months': 6,
+    }
+    months = int(timeline.get('timeline_months') or 6)
+    now_dt = datetime.utcnow()
+    milestones = []
+    for idx, m in enumerate(active_role['milestones']):
+        target_date = (now_dt + timedelta(days=int((m['day'] / 90.0) * months * 30))).strftime('%b %Y')
+        milestones.append({**m, 'target_date': target_date, 'step': idx + 1})
+
+    return render_template(
+        'features/career_timeline.html',
+        profile=profile,
+        timeline=timeline,
+        active_role=active_role,
+        milestones=milestones,
+        roles=ROLE_CATALOG,
+    )
+
+
+@features_bp.route('/weekly-checkin', methods=['GET', 'POST'])
+@login_required
+def weekly_checkin():
+    user_id = get_authenticated_user_id()
+    uid = str(user_id)
+    profile = get_user_profile(user_id)
+    db = get_db()
+
+    week_start = (datetime.utcnow().date() - timedelta(days=datetime.utcnow().weekday())).isoformat()
+    prompts = [
+        'What concrete work did you complete or ship this week?',
+        'What is the single biggest obstacle slowing your job readiness?',
+        'What are the 2 specific deliverables you will finish next week?',
+    ]
+    current_prompt = f"Weekly review for week of {week_start}"
+
+    if request.method == 'POST':
+        response_text = request.form.get('response', '').strip()
+        progress_text = request.form.get('areas_of_progress', '').strip()
+        challenges_text = request.form.get('challenges', '').strip()
+        actions_text = request.form.get('actions_planned', '').strip()
+        try:
+            rating = max(1, min(5, int(request.form.get('confidence_rating', 3))))
+        except (ValueError, TypeError):
+            rating = 3
+
+        if not response_text and progress_text:
+            response_text = progress_text
+
+        now = datetime.utcnow().isoformat()
+        db.execute(
+            '''INSERT INTO weekly_checkins
+               (user_id, week_start_date, prompt, response, areas_of_progress, challenges, actions_planned, confidence_rating, completed_at, created_at)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+               ON CONFLICT(user_id, week_start_date) DO UPDATE SET
+                   response = excluded.response,
+                   areas_of_progress = excluded.areas_of_progress,
+                   challenges = excluded.challenges,
+                   actions_planned = excluded.actions_planned,
+                   confidence_rating = excluded.confidence_rating,
+                   completed_at = excluded.completed_at''',
+            (uid, week_start, current_prompt, response_text, progress_text, challenges_text, actions_text, rating, now, now)
+        )
+        db.commit()
+        flash('Weekly check-in logged. Consistent reflection keeps your plan realistic.', 'success')
+        return redirect(url_for('features.weekly_checkin'))
+
+    this_week = db.execute('SELECT * FROM weekly_checkins WHERE user_id = ? AND week_start_date = ?', (uid, week_start)).fetchone()
+    history = [
+        dict(r) for r in db.execute(
+            'SELECT * FROM weekly_checkins WHERE user_id = ? ORDER BY week_start_date DESC LIMIT 8',
+            (uid,)
+        ).fetchall()
+    ]
+    return render_template(
+        'features/weekly_checkin.html',
+        profile=profile,
+        week_start=week_start,
+        prompts=prompts,
+        this_week=dict(this_week) if this_week else None,
+        history=history,
+    )
+
+
+@features_bp.route('/decision-support', methods=['GET', 'POST'])
+@login_required
+def decision_support():
+    user_id = get_authenticated_user_id()
+    uid = str(user_id)
+    profile = get_user_profile(user_id)
+    db = get_db()
+    latest_analysis = None
+
+    if request.method == 'POST':
+        context = request.form.get('decision_context', 'Career Strategy').strip()[:100]
+        question = request.form.get('question', '').strip()
+        option_a = request.form.get('option_a', '').strip()[:120]
+        option_b = request.form.get('option_b', '').strip()[:120]
+        if len(question) >= 5:
+            active_role = _get_active_target_role(db, uid, profile)
+            skills = profile['profile'].get('skills', [])
+            skills_str = ', '.join(skills[:5]) if skills else 'your current skills'
+            if option_a and option_b:
+                pick = ('Option A (' + option_a + ')') if len(skills) >= 3 else 'the lower-risk path that lets you ship visible work'
+                role_title = active_role['title']
+                rec = (
+                    f"Evaluate both options against your immediate goal ({role_title}). "
+                    f"With your current background in {skills_str}, prioritize **{pick}** "
+                    "if it produces a verifiable portfolio artifact within 30 days; otherwise choose the path that closes your core skill gap fastest."
+                )
+            else:
+                role_title = active_role['title']
+                rec = (
+                    f"For your question under {context}, anchor your decision to evidence: "
+                    f"1) Does this strengthen your match for {role_title}? "
+                    f"2) Can you test a smaller version in 2 weeks before committing months? "
+                    f"Given your current skills ({skills_str}), pick the reversible step that builds concrete proof fastest."
+                )
+            now = datetime.utcnow().isoformat()
+            db.execute(
+                '''INSERT INTO decision_support (user_id, decision_context, question, analysis_data, recommendation, confidence_level, created_at)
+                   VALUES (?, ?, ?, ?, ?, 'high', ?)''',
+                (uid, context, question, json.dumps({'option_a': option_a, 'option_b': option_b}), rec, now)
+            )
+            db.commit()
+            latest_analysis = {'context': context, 'question': question, 'recommendation': rec, 'option_a': option_a, 'option_b': option_b}
+
+    past_decisions = [
+        dict(r) for r in db.execute(
+            'SELECT * FROM decision_support WHERE user_id = ? ORDER BY created_at DESC LIMIT 6',
+            (uid,)
+        ).fetchall()
+    ]
+    return render_template(
+        'features/decision_support.html',
+        profile=profile,
+        latest_analysis=latest_analysis,
+        past_decisions=past_decisions,
+    )
+
+
+@features_bp.route('/application-readiness', methods=['GET', 'POST'])
+@login_required
+def application_readiness():
+    user_id = get_authenticated_user_id()
+    uid = str(user_id)
+    profile = get_user_profile(user_id)
+    db = get_db()
+    active_role = _get_active_target_role(db, uid, profile)
+
+    if request.method == 'POST':
+        target_role = request.form.get('target_role', active_role['title']).strip()[:120]
+        jd_text = request.form.get('job_description', '').strip()
+        user_skills = profile['profile'].get('skills', []) + profile['resume_data'].get('skills_found', [])
+        resume_skills = [str(s).lower() for s in user_skills]
+
+        jd_lower = jd_text.lower()
+        catalog_role = next(
+            (r for r in ROLE_CATALOG.values() if target_role.lower() in r['title'].lower() or r['id'] in target_role.lower()),
+            active_role
+        )
+        keywords = catalog_role['core_skills'] + catalog_role['bonus_skills']
+        if jd_text:
+            # Also pull common technical/domain tokens mentioned in the pasted JD
+            extra_candidates = ['python', 'java', 'javascript', 'typescript', 'react', 'sql', 'aws', 'docker', 'git', 'api', 'figma', 'excel', 'tableau', 'node', 'html', 'css', 'testing', 'agile', 'communication', 'leadership']
+            jd_hits = [c for c in extra_candidates if c in jd_lower]
+            if jd_hits:
+                keywords = list(dict.fromkeys([h.title() for h in jd_hits] + catalog_role['core_skills'][:4]))
+
+        matched = []
+        missing = []
+        for kw in keywords:
+            kl = kw.lower()
+            tokens = [t for t in kl.replace('/', ' ').split() if len(t) > 1]
+            if any(kl in rs or rs in kl or any(t in rs for t in tokens) for rs in resume_skills):
+                matched.append(kw)
+            else:
+                missing.append(kw)
+
+        ats_bonus = int((profile['resume_data'].get('ats_score') or 0) * 0.25)
+        kw_score = int((len(matched) / max(1, len(keywords))) * 75)
+        match_score = min(100, max(12, kw_score + ats_bonus))
+        est_rate = min(92, max(15, int(match_score * 0.78)))
+
+        if match_score >= 78:
+            recommendation = 'Ready to apply — tailor your top 3 bullets to match this role and submit.'
+        elif match_score >= 55:
+            recommendation = 'Competitive with minor gaps — add 1 quick proof project and align missing keywords before applying to top picks.'
+        else:
+            recommendation = 'Build readiness first — close the top 2–3 missing requirements listed below before cold applying.'
+
+        now = datetime.utcnow().isoformat()
+        strengths = matched[:6]
+        improvements = missing[:6]
+        db.execute(
+            '''INSERT INTO application_readiness
+               (user_id, target_role, match_score, recommendation, strengths, improvement_areas, estimated_success_rate, analyzed_at, created_at)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)''',
+            (uid, target_role, match_score, recommendation, json.dumps(strengths), json.dumps(improvements), est_rate, now, now)
+        )
+        db.commit()
+        result = {
+            'target_role': target_role,
+            'match_score': match_score,
+            'estimated_success_rate': est_rate,
+            'recommendation': recommendation,
+            'strengths': strengths,
+            'improvement_areas': improvements,
+        }
+    else:
+        row = db.execute(
+            'SELECT * FROM application_readiness WHERE user_id = ? ORDER BY created_at DESC LIMIT 1',
+            (uid,)
+        ).fetchone()
+        if row:
+            result = dict(row)
+            result['strengths'] = json.loads(row['strengths'] or '[]')
+            result['improvement_areas'] = json.loads(row['improvement_areas'] or '[]')
+        else:
+            result = None
+
+    return render_template(
+        'features/application_readiness.html',
+        profile=profile,
+        active_role=active_role,
+        roles=ROLE_CATALOG,
+        result=result,
+    )
+
+
+@features_bp.route('')
+@features_bp.route('/<feature>')
+@login_required
+def feature_redirect(feature=None):
+    mapping = {
+        'target-role': 'features.target_role',
+        'skill-gap': 'features.skill_gap',
+        'resume-health': 'features.resume_health',
+        'career-confidence': 'features.career_confidence',
+        'career-timeline': 'features.career_timeline',
+        'weekly-checkin': 'features.weekly_checkin',
+        'decision-support': 'features.decision_support',
+        'application-readiness': 'features.application_readiness',
+    }
+    if feature in mapping:
+        return redirect(url_for(mapping[feature]))
+    return redirect(url_for('features.launch'))

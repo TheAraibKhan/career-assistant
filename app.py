@@ -1,286 +1,240 @@
-from flask import Flask, render_template, session, redirect, url_for, request, jsonify
-from config import SECRET_KEY, PERMANENT_SESSION_LIFETIME
-from database.models import create_table
-from database.db import init_db
-from routes.user_routes import user_bp
-from routes.admin_routes import admin_bp
-from routes.auth_routes import auth_bp
-from routes.guidance_routes import guidance_bp
-from routes.features_routes import features_bp
-from routes.career_ai_routes import career_ai_bp
-from routes.contact_routes import contact_bp
-from routes.resume_builder_routes import resume_builder_bp
-import sys
-import io
+"""Career Assistant Flask Application."""
+import os
 from datetime import timedelta
+from flask import Flask, render_template, request, jsonify, send_from_directory, g
 
-if sys.platform == 'win32':
-    sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding='utf-8')
-    sys.stderr = io.TextIOWrapper(sys.stderr.buffer, encoding='utf-8')
-
-app = Flask(__name__)
-
-# Configuration
-app.secret_key = SECRET_KEY
-app.config['PERMANENT_SESSION_LIFETIME'] = PERMANENT_SESSION_LIFETIME
-app.config['SESSION_PERMANENT'] = False
-app.config['SESSION_REFRESH_EACH_REQUEST'] = True
-app.config['SESSION_COOKIE_SECURE'] = False
-app.config['SESSION_COOKIE_HTTPONLY'] = True
-app.config['SESSION_COOKIE_SAMESITE'] = 'Lax'
-app.config['MAX_CONTENT_LENGTH'] = 5 * 1024 * 1024  # 5MB max file size
-
-@app.before_request
-def before_request():
-    session.permanent = True
-    app.permanent_session_lifetime = PERMANENT_SESSION_LIFETIME
-
-@app.after_request
-def add_header(response):
-    response.headers['Cache-Control'] = 'no-store, no-cache, must-revalidate, post-check=0, pre-check=0, max-age=0'
-    response.headers['Pragma'] = 'no-cache'
-    response.headers['Expires'] = '-1'
-    return response
-
-@app.context_processor
-def inject_user():
-    """Make current_user available in all templates."""
-    from database.db import get_db
-    user = None
-    if 'user_id' in session:
-        db = get_db()
-        user = db.execute(
-            'SELECT * FROM users WHERE id = ?', (session['user_id'],)
-        ).fetchone()
-    
-    # Create a simple user object for templates
-    class CurrentUser:
-        def __init__(self, user=None):
-            self.user = user
-        
-        @property
-        def is_authenticated(self):
-            return self.user is not None
-        
-        @property
-        def name(self):
-            return self.user['full_name'] if self.user else None
-        
-        @property
-        def email(self):
-            return self.user['email'] if self.user else None
-        
-        def __getattr__(self, name):
-            if self.user and name in self.user:
-                return self.user[name]
-            return None
-    
-    return {'current_user': CurrentUser(user)}
-
-# Register blueprints
-app.register_blueprint(user_bp)
-app.register_blueprint(admin_bp)
-app.register_blueprint(auth_bp)
-app.register_blueprint(guidance_bp)
-app.register_blueprint(features_bp)
-app.register_blueprint(career_ai_bp)
-app.register_blueprint(resume_builder_bp)
-app.register_blueprint(contact_bp, url_prefix='/contact')
-
-# Main routes
-@app.route('/')
-def index():
-    if 'user_id' in session:
-        return redirect('/app')
-    return render_template('index.html')
-
-@app.route('/features/target-role')
-def target_role_feature():
-    return render_template('features/target_role.html')
+import config
+from database.db import init_db
+from database.models import create_table
+from services.auth_service import (
+    get_authenticated_user_id, get_user_by_id, get_safe_user_dict
+)
+from services.resume_parser_saas import parse_resume_text
+from services.career_catalog import (
+    CAREER_OPTIONS, recommend_career, get_career_details, get_required_skills
+)
+from services.saas_service import UsageTracker
 
 
-@app.route('/api/analyze-resume', methods=['POST'])
-def api_analyze_resume():
-    """Analyze resume text in-page without file upload, save to DB, return JSON."""
-    from database.db import get_db
-    from services.ats_scorer import get_ats_score
-    import re, json
-    from datetime import datetime
+def create_app():
+    app = Flask(__name__)
 
-    data = request.get_json(silent=True) or {}
-    resume_text = (data.get('resumeText') or '').strip()
-    role_text   = (data.get('roleText')   or '').strip()
+    app.secret_key = config.SECRET_KEY
+    app.config['DEBUG'] = config.FLASK_DEBUG
+    app.config['MAX_CONTENT_LENGTH'] = config.MAX_CONTENT_LENGTH
+    app.config['UPLOAD_FOLDER'] = config.UPLOAD_FOLDER
+    app.config['PROFILE_UPLOAD_FOLDER'] = config.PROFILE_UPLOAD_FOLDER
+    app.config['SESSION_COOKIE_HTTPONLY'] = True
+    app.config['SESSION_COOKIE_SAMESITE'] = 'Lax'
+    app.config['SESSION_COOKIE_SECURE'] = config.SESSION_COOKIE_SECURE
+    app.config['PERMANENT_SESSION_LIFETIME'] = timedelta(days=7)
 
-    if not resume_text and not role_text:
-        return jsonify({'success': False, 'message': 'Please provide resume text or target role.'}), 400
+    # Ensure upload directories exist
+    os.makedirs(app.config['UPLOAD_FOLDER'], exist_ok=True)
+    os.makedirs(app.config['PROFILE_UPLOAD_FOLDER'], exist_ok=True)
 
-    SKILL_KEYWORDS = [
-        'python','java','javascript','typescript','react','angular','vue','node',
-        'sql','mysql','postgresql','mongodb','redis','aws','azure','gcp','docker',
-        'kubernetes','git','linux','machine learning','deep learning','tensorflow',
-        'pytorch','data analysis','excel','power bi','tableau','html','css',
-        'c++','c#','ruby','php','swift','kotlin','rust','go','scala',
-        'communication','leadership','project management','agile','scrum',
-        'problem solving','teamwork','analytical','critical thinking',
-    ]
-    text_lower = resume_text.lower() + ' ' + role_text.lower()
-    found_skills = [s for s in SKILL_KEYWORDS if s in text_lower]
-
-    has_experience = any(kw in text_lower for kw in
-                         ['work experience','professional experience','employment',
-                          'position','role','internship','job'])
-    education = ['degree'] if any(kw in text_lower for kw in
-                                  ['bachelor','master','phd','degree','university','college']) else []
-
-    ats_result = get_ats_score({
-        'skills': found_skills,
-        'has_experience': has_experience,
-        'education': education,
-        'text_length': len(resume_text),
-        'text': resume_text,
-    })
-
-    ats_score = int(ats_result.get('ats_score', 0))
-
-    # Score and feedback
-    word_count = len(resume_text.split()) if resume_text else 0
-    has_metrics = bool(re.search(r'\d+[%$]|\d+\s*(percent|million|billion|k\b)', resume_text, re.I))
-    has_action_verbs = any(v in text_lower for v in
-                           ['led','managed','built','designed','implemented','delivered',
-                            'improved','increased','reduced','created','developed'])
-
-    overall_score = min(100, max(10,
-        ats_score * 0.6 +
-        (20 if has_metrics else 0) +
-        (10 if has_action_verbs else 0) +
-        (10 if len(found_skills) >= 5 else len(found_skills) * 2)
-    ))
-
-    feedback = {
-        'ats_score': ats_score,
-        'overall_score': round(overall_score),
-        'word_count': word_count,
-        'skills_found': found_skills,
-        'skills_count': len(found_skills),
-        'has_metrics': has_metrics,
-        'has_action_verbs': has_action_verbs,
-        'has_experience': has_experience,
-        'education_found': len(education) > 0,
-        'target_role': role_text,
-        'recommendations': ats_result.get('recommendations', []),
-        'strengths': ats_result.get('strengths', []),
-        'blockers': ats_result.get('blockers', []),
-        'categories': ats_result.get('categories', {}),
-    }
-
-    # Save to DB
-    try:
-        db = get_db()
-        now = datetime.utcnow().isoformat()
-        user_id = session.get('user_id', 'anonymous')
-        db.execute(
-            '''CREATE TABLE IF NOT EXISTS quick_analyses (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                user_id TEXT,
-                resume_text TEXT,
-                target_role TEXT,
-                ats_score INTEGER,
-                overall_score INTEGER,
-                skills_found TEXT,
-                recommendations TEXT,
-                created_at TEXT NOT NULL
-            )'''
-        )
-        db.execute(
-            '''INSERT INTO quick_analyses
-               (user_id, resume_text, target_role, ats_score, overall_score,
-                skills_found, recommendations, created_at)
-               VALUES (?, ?, ?, ?, ?, ?, ?, ?)''',
-            (user_id, resume_text[:5000], role_text, ats_score,
-             round(overall_score), json.dumps(found_skills),
-             json.dumps(feedback['recommendations']), now)
-        )
-        db.commit()
-    except Exception as e:
-        print(f'DB save error: {e}')
-
-    return jsonify({'success': True, 'data': feedback})
-
-
-@app.route('/login')
-def login():
-    return redirect(url_for('auth.login'))
-
-@app.route('/signup')
-def signup():
-    return redirect(url_for('auth.register'))
-
-@app.route('/profile')
-def profile():
-    return redirect(url_for('auth.profile'))
-
-@app.route('/career-guidance')
-def career_guidance():
-    return redirect(url_for('guidance.index'))
-
-# Legacy dashboard redirects -> new /app routes
-@app.route('/dashboard')
-@app.route('/dashboard/')
-def dashboard_redirect():
-    return redirect('/app')
-
-@app.route('/career-roadmap')
-def career_roadmap_redirect():
-    return redirect('/app/roadmap')
-
-@app.route('/skill-gap')
-def skill_gap_redirect():
-    return redirect('/app/insights')
-
-@app.route('/reports')
-def reports_redirect():
-    return redirect('/app/insights')
-
-@app.route('/user/profile')
-def user_profile_redirect():
-    return redirect('/app/profile')
-
-# Note: feature detail routes are now handled by features_bp
-# which wires live user data to each page.
-# See routes/features_routes.py
-
-@app.route('/pricing')
-def pricing():
-    return render_template('pricing.html')
-
-@app.route('/about')
-def about():
-    return render_template('about.html')
-
-@app.route('/privacy')
-def privacy():
-    return render_template('privacy.html')
-
-@app.errorhandler(404)
-def not_found(error):
-    return render_template('errors/404.html'), 404
-
-@app.errorhandler(500)
-def server_error(error):
-    return render_template('errors/500.html'), 500
-
-# Close database connection on request teardown
-from database.db import close_db
-app.teardown_appcontext(close_db)
-
-# Initialize database and models on startup
-with app.app_context():
+    # Initialize DB and tables cleanly inside app context
     init_db()
-    create_table()
-    print("✓ Application initialized successfully")
-    print("✓ Database connection established")
-    print("✓ All blueprints registered")
-    print("→ Ready to serve requests")
+    with app.app_context():
+        create_table()
 
-if __name__ == "__main__":
-    app.run(debug=True, host='0.0.0.0', port=5000)
+    # Register blueprints
+    from routes.auth_routes import auth_bp
+    from routes.admin_routes import admin_bp
+    from routes.career_ai_routes import career_ai_bp
+    from routes.resume_builder_routes import resume_builder_bp
+    from routes.guidance_routes import guidance_bp
+    from routes.user_routes import user_bp
+    from routes.contact_routes import contact_bp
+    from routes.features_routes import features_bp
+    from routes.saas_routes import saas_bp
+
+    app.register_blueprint(auth_bp)
+    app.register_blueprint(admin_bp)
+    app.register_blueprint(career_ai_bp)
+    app.register_blueprint(resume_builder_bp)
+    app.register_blueprint(guidance_bp)
+    app.register_blueprint(user_bp)
+    app.register_blueprint(contact_bp)
+    app.register_blueprint(features_bp)
+    app.register_blueprint(saas_bp)
+
+    # ------------------------------------------------------------------
+    # Context processors & response headers
+    # ------------------------------------------------------------------
+    @app.context_processor
+    def inject_globals():
+        """Inject cached authenticated user & active path into templates."""
+        if not hasattr(g, 'current_user'):
+            uid = get_authenticated_user_id()
+            g.current_user = get_safe_user_dict(get_user_by_id(uid)) if uid else None
+        return {
+            'current_user': g.current_user,
+            'current_path': request.path,
+        }
+
+    @app.after_request
+    def set_response_headers(response):
+        # Cache static assets cleanly; keep dynamic/API responses uncached
+        if request.path.startswith('/static/'):
+            response.headers['Cache-Control'] = 'public, max-age=86400'
+        else:
+            response.headers.setdefault('Cache-Control', 'no-store, no-cache, must-revalidate, max-age=0')
+            response.headers.setdefault('X-Content-Type-Options', 'nosniff')
+            response.headers.setdefault('X-Frame-Options', 'SAMEORIGIN')
+            response.headers.setdefault('Referrer-Policy', 'strict-origin-when-cross-origin')
+        return response
+
+    # ------------------------------------------------------------------
+    # Public marketing & utility pages
+    # ------------------------------------------------------------------
+    @app.route('/')
+    def home():
+        return render_template('landing.html')
+
+    @app.route('/how-it-works')
+    def how_it_works():
+        return render_template('how_it_works.html')
+
+    @app.route('/pricing')
+    def pricing():
+        return render_template('pricing.html')
+
+    @app.route('/privacy')
+    def privacy():
+        return render_template('privacy.html')
+
+    @app.route('/terms')
+    def terms():
+        return render_template('terms.html')
+
+    @app.route('/contact')
+    def contact():
+        return render_template('contact.html')
+
+    @app.route('/favicon.ico')
+    def favicon():
+        return send_from_directory(
+            os.path.join(app.root_path, 'static'),
+            'favicon.svg',
+            mimetype='image/svg+xml'
+        )
+
+    # ------------------------------------------------------------------
+    # Legacy compatibility APIs (safe & fixed)
+    # ------------------------------------------------------------------
+    @app.route('/api/career-options', methods=['GET'])
+    def api_career_options():
+        formatted = []
+        for role, info in CAREER_OPTIONS.items():
+            formatted.append({
+                'role': role,
+                'description': info.get('description', ''),
+                'avg_salary': info.get('avg_salary') or info.get('salary_range', 'Varies by location'),
+                'salary_range': info.get('salary_range') or info.get('avg_salary', 'Varies by location'),
+                'demand': info.get('demand', 'High'),
+                'key_skills': info.get('required_skills', [])[:6],
+                'required_skills': info.get('required_skills', []),
+                'nice_to_have_skills': info.get('nice_to_have_skills', []),
+            })
+        return jsonify({'success': True, 'options': formatted, 'careers': formatted})
+
+    @app.route('/api/role-skills/<role>', methods=['GET'])
+    def api_role_skills_legacy(role):
+        skills = get_required_skills(role)
+        details = get_career_details(role) or {}
+        return jsonify({
+            'success': True,
+            'role': role,
+            'required_skills': skills,
+            'nice_to_have_skills': details.get('nice_to_have_skills', []),
+            'avg_salary': details.get('avg_salary') or details.get('salary_range', 'Competitive'),
+            'salary_range': details.get('salary_range') or details.get('avg_salary', 'Competitive'),
+            'demand': details.get('demand', 'High'),
+            'growth_outlook': details.get('growth_outlook', 'Steady'),
+            'description': details.get('description', ''),
+        })
+
+    @app.route('/api/analyze-resume', methods=['POST'])
+    def api_analyze_resume_legacy():
+        """Backward-compatible resume analysis endpoint without fabricating user sessions."""
+        user_id = get_authenticated_user_id()
+        pasted = str(request.form.get('resume_text') or '').strip()
+        uploaded = request.files.get('resume') or request.files.get('resume_file')
+
+        if uploaded and uploaded.filename:
+            from services.resume_analysis_enhanced import ResumeTextExtractor
+            import secrets
+            from werkzeug.utils import secure_filename
+            fname = secure_filename(uploaded.filename)
+            ext = fname.rsplit('.', 1)[-1].lower() if '.' in fname else ''
+            if ext not in ('pdf', 'docx', 'txt', 'doc'):
+                return jsonify({'success': False, 'error': 'Only PDF, DOCX, and TXT files are supported.'}), 400
+            tmp_path = os.path.join(app.config['UPLOAD_FOLDER'], f"legacy_{secrets.token_hex(6)}_{fname}")
+            try:
+                uploaded.save(tmp_path)
+                text, warnings = ResumeTextExtractor.extract_from_file(tmp_path)
+                if not text:
+                    return jsonify({'success': False, 'error': '; '.join(warnings) or 'Could not read resume file.'}), 400
+            finally:
+                if os.path.exists(tmp_path):
+                    try:
+                        os.remove(tmp_path)
+                    except Exception:
+                        pass
+        elif pasted:
+            text = pasted
+        else:
+            return jsonify({'success': False, 'error': 'Provide a resume file or resume_text.'}), 400
+
+        parsed = parse_resume_text(text)
+        known_skills = parsed.get('skills', [])
+        recommended_role = recommend_career(known_skills, parsed.get('interest', 'tech'), parsed.get('level', 'beginner'))
+        details = get_career_details(recommended_role) or {}
+        from services.ats_scorer import score_ats
+        ats = score_ats(text)
+
+        if user_id:
+            UsageTracker.increment_usage(user_id, 'resume_upload')
+
+        return jsonify({
+            'success': True,
+            'user_id': user_id,
+            'parsed': parsed,
+            'ats': ats,
+            'recommendation': {
+                'role': recommended_role,
+                'description': details.get('description', ''),
+                'required_skills': details.get('required_skills', []),
+                'avg_salary': details.get('avg_salary') or details.get('salary_range', 'Varies'),
+                'demand': details.get('demand', 'High'),
+            }
+        })
+
+    # ------------------------------------------------------------------
+    # Error handlers
+    # ------------------------------------------------------------------
+    @app.errorhandler(404)
+    def not_found(e):
+        if request.path.startswith('/api/'):
+            return jsonify({'success': False, 'error': 'Resource not found'}), 404
+        return render_template('errors/404.html'), 404
+
+    @app.errorhandler(500)
+    def server_error(e):
+        if request.path.startswith('/api/'):
+            return jsonify({'success': False, 'error': 'Internal server error'}), 500
+        return render_template('errors/500.html'), 500
+
+    return app
+
+
+app = create_app()
+
+
+if __name__ == '__main__':
+    app.run(
+        host=config.FLASK_HOST,
+        port=config.FLASK_PORT,
+        debug=config.FLASK_DEBUG,
+    )

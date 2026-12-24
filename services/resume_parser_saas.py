@@ -271,3 +271,45 @@ def get_cached_resume(file_hash):
 def calculate_file_hash(content):
     """Calculate hash of file content for caching."""
     return hashlib.md5(content.encode() if isinstance(content, str) else content).hexdigest()
+
+
+def parse_resume_text(text):
+    """Parse raw resume text into structured fields (name, skills, interest, level)."""
+    import re
+    parser = ResumeParser()
+    parsed = parser.parse_text(text or '')
+
+    # Extract candidate name from first non-empty line if it looks like a name
+    name = 'Candidate'
+    if text:
+        for line in text.splitlines()[:6]:
+            cleaned = line.strip()
+            if not cleaned or '@' in cleaned or re.search(r'\d{3}', cleaned):
+                continue
+            words = cleaned.split()
+            if 1 <= len(words) <= 4 and all(re.match(r'^[A-Za-z.\'-]+$', w) for w in words):
+                name = cleaned.title()
+                break
+
+    skills_lower = [s.lower() for s in parsed.get('skills', [])]
+    if any(k in skills_lower for k in ['figma', 'ui/ux', 'ux']):
+        interest = 'design'
+    elif any(k in skills_lower for k in ['tensorflow', 'pytorch', 'scikit-learn', 'machine learning', 'pandas']):
+        interest = 'data'
+    elif any(k in skills_lower for k in ['leadership', 'product manager', 'scrum']):
+        interest = 'business'
+    else:
+        interest = 'tech'
+
+    years = parsed.get('experience_years', 0)
+    if years >= 4:
+        level = 'advanced'
+    elif years >= 1:
+        level = 'intermediate'
+    else:
+        level = 'entry'
+
+    parsed['name'] = name
+    parsed['interest'] = interest
+    parsed['level'] = level
+    return parsed

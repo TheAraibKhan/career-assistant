@@ -1,0 +1,72 @@
+{% extends 'workspace_base.html' %}
+{% from 'partials/icons.html' import icon %}
+
+{% block title %}Resume Evolution Plan — Career Assistant{% endblock %}
+{% block topbar_title %}Resume Evolution Plan{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1>Resume Evolution Plan</h1>
+    <p>Your resume should evolve alongside your proof of work — not stay frozen as a single static document.</p>
+  </div>
+  <div class="page-actions">
+    <a href="{{ url_for('resume_builder.builder') }}" class="btn btn-primary btn-sm">{{ icon('edit', 'icon icon-sm') }} Open Resume Builder</a>
+  </div>
+</div>
+
+{% set skills = profile.current_skills or [] %}
+{% set goal = profile.career_goals or 'Target Role' %}
+{% set exp = profile.experience_level or 'beginner' %}
+
+<div class="panel-muted" style="margin-bottom:20px;">
+  <strong>Current Baseline:</strong> {{ exp|capitalize }} &middot; Target: <strong>{{ goal }}</strong>
+  {% if skills %} &middot; Current skills: <strong>{{ skills|join(', ') }}</strong>{% endif %}
+</div>
+
+<div class="grid-3" style="margin-bottom:22px;">
+  <div class="card">
+    <span class="badge badge-accent" style="margin-bottom:10px;">Stage 1 · Weeks 1–4</span>
+    <h3>Clean Foundation Draft</h3>
+    <p style="font-size:0.88rem;">Build a reliable single-column baseline that passes ATS parsing with zero formatting errors.</p>
+    <ul style="padding-left:18px;font-size:0.86rem;color:var(--ink-secondary);display:flex;flex-direction:column;gap:6px;">
+      <li>Complete contact header and 2-sentence target summary</li>
+      <li>List education with relevant coursework and graduation date</li>
+      <li>Add verified tools ({{ skills[:4]|join(', ') if skills else 'core tools' }}) cleanly without filler</li>
+    </ul>
+  </div>
+
+  <div class="card">
+    <span class="badge badge-accent" style="margin-bottom:10px;">Stage 2 · Weeks 5–12</span>
+    <h3>Project-Backed Evidence</h3>
+    <p style="font-size:0.88rem;">Replace generic claims with 2 concrete portfolio projects showing architecture and measurable results.</p>
+    <ul style="padding-left:18px;font-size:0.86rem;color:var(--ink-secondary);display:flex;flex-direction:column;gap:6px;">
+      <li>Add 2 shipped projects with GitHub links and live demos</li>
+      <li>Include quantified outcomes (latency, test coverage, users, time saved)</li>
+      <li>Close core skill gaps and update your verified skills block</li>
+    </ul>
+  </div>
+
+  <div class="card">
+    <span class="badge badge-accent" style="margin-bottom:10px;">Stage 3 · Active Applications</span>
+    <h3>Role-Tailored ATS Resume</h3>
+    <p style="font-size:0.88rem;">Create role-specific drafts matching each job description's exact terminology without keyword stuffing.</p>
+    <ul style="padding-left:18px;font-size:0.86rem;color:var(--ink-secondary);display:flex;flex-direction:column;gap:6px;">
+      <li>Run Resume Lab against each target job description</li>
+      <li>Confirm &gt;80 ATS parse score and 75%+ keyword match</li>
+      <li>Export clean single-page PDF from Resume Builder</li>
+    </ul>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-header">
+    <h2 class="card-title">Keep Your Resume Synchronized</h2>
+  </div>
+  <div style="display:flex;gap:10px;flex-wrap:wrap;">
+    <a href="{{ url_for('career_ai.resume_lab') }}" class="btn btn-secondary btn-sm">Test current ATS score in Resume Lab</a>
+    <a href="{{ url_for('career_ai.projects') }}" class="btn btn-secondary btn-sm">Pick your next portfolio project</a>
+    <a href="{{ url_for('features.application_readiness') }}" class="btn btn-primary btn-sm">Check against a real job posting</a>
+  </div>
+</div>
+{% endblock %}

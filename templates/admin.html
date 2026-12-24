@@ -1,0 +1,110 @@
+{% extends 'base.html' %}
+{% from 'partials/icons.html' import icon %}
+
+{% block title %}Admin Dashboard — Career Assistant{% endblock %}
+
+{% block content %}
+<section class="section" style="padding-top:36px;">
+  <div class="container">
+    <div class="page-header">
+      <div>
+        <div class="badge badge-accent" style="margin-bottom:8px;">Admin Console · {{ admin_user }}</div>
+        <h1>System Overview &amp; Submissions</h1>
+        <p>Live counts from SQLite database. User passwords and sensitive records are never displayed here.</p>
+      </div>
+      <div class="page-actions">
+        <a href="{{ url_for('admin.logout') }}" class="btn btn-secondary btn-sm">Sign out of Admin</a>
+      </div>
+    </div>
+
+    <div class="stat-grid">
+      <div class="stat-card">
+        <div class="stat-label">Registered Users</div>
+        <div class="stat-value tabular">{{ db_stats.total_users }}</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Career Submissions</div>
+        <div class="stat-value tabular">{{ db_stats.total_submissions }}</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Advisor Messages</div>
+        <div class="stat-value tabular">{{ db_stats.total_messages }}</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Contact Messages</div>
+        <div class="stat-value tabular">{{ db_stats.total_contacts }}</div>
+      </div>
+    </div>
+
+    <div class="grid-2" style="margin-bottom:22px;">
+      <div class="card">
+        <h3 style="margin-bottom:12px;">Role Distribution</h3>
+        {% if analytics.roles_distribution %}
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Recommended Role</th><th>Count</th></tr></thead>
+              <tbody>
+                {% for row in analytics.roles_distribution %}
+                  <tr><td>{{ row.recommendation }}</td><td class="tabular">{{ row.count }}</td></tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        {% else %}
+          <p style="font-size:0.9rem;">No career submissions recorded yet.</p>
+        {% endif %}
+      </div>
+
+      <div class="card">
+        <h3 style="margin-bottom:12px;">Experience Level Breakdown</h3>
+        {% if db_stats.by_level %}
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Level</th><th>Submissions</th></tr></thead>
+              <tbody>
+                {% for row in db_stats.by_level %}
+                  <tr><td style="text-transform:capitalize;">{{ row.level }}</td><td class="tabular">{{ row.count }}</td></tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        {% else %}
+          <p style="font-size:0.9rem;">No level data available yet.</p>
+        {% endif %}
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-header">
+        <h2 class="card-title">Recent Career Submissions</h2>
+        <span class="badge tabular">Avg readiness: {{ analytics.avg_readiness }}%</span>
+      </div>
+      {% if logs %}
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th>ID</th><th>Name</th><th>Interest</th><th>Level</th><th>Recommendation</th><th>Submitted</th></tr>
+            </thead>
+            <tbody>
+              {% for log in logs %}
+                <tr>
+                  <td class="tabular">#{{ log.id }}</td>
+                  <td>{{ log.name }}</td>
+                  <td>{{ log.interest }}</td>
+                  <td style="text-transform:capitalize;">{{ log.level }}</td>
+                  <td>{{ log.recommendation }}</td>
+                  <td class="tabular" style="color:var(--ink-muted);">{{ log.created_at[:16].replace('T', ' ') }}</td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      {% else %}
+        <div class="empty-state">
+          <p style="margin:0;">No submissions have been recorded yet.</p>
+        </div>
+      {% endif %}
+    </div>
+  </div>
+</section>
+{% endblock %}

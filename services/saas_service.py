@@ -1,312 +1,163 @@
-"""SaaS tier management, usage tracking, and feature flags."""
+"""SaaS usage tracking, tier limits, and feature flags."""
+from datetime import datetime
 import json
-from datetime import datetime, timedelta
 from database.db import get_db
 
 
-# ==================== TIER CONFIGURATION ====================
+class UsageTracker:
+    """Track and enforce daily/monthly usage limits across free/pro/business tiers."""
 
-DEFAULT_TIER_CONFIG = {
-    'free': {
-        'name': 'Free',
-        'career_analyses_limit': 3,
-        'resume_uploads_limit': 1,
-        'chatbot_messages_limit': 15,
-        'features': {
-            'career_analysis': True,
-            'resume_upload': False,
-            'chatbot': True,
-            'skill_roadmap': False,
-            'export_results': False,
-            'priority_support': False
+    @staticmethod
+    def get_tier_limits(tier='free'):
+        db = get_db()
+        result = db.execute('SELECT * FROM tier_config WHERE tier = ?', (tier,)).fetchone()
+        if result:
+            return dict(result)
+        defaults = {
+            'free': {'tier': 'free', 'career_analyses_limit': 10, 'resume_uploads_limit': 5, 'chatbot_messages_limit': 50, 'features_json': json.dumps({'resume_parser': True, 'premium_insights': False, 'export': True}), 'price_monthly': 0.0},
+            'pro': {'tier': 'pro', 'career_analyses_limit': 200, 'resume_uploads_limit': 100, 'chatbot_messages_limit': 1000, 'features_json': json.dumps({'resume_parser': True, 'premium_insights': True, 'export': True}), 'price_monthly': 12.0},
+            'business': {'tier': 'business', 'career_analyses_limit': 999999, 'resume_uploads_limit': 999999, 'chatbot_messages_limit': 999999, 'features_json': json.dumps({'resume_parser': True, 'premium_insights': True, 'export': True, 'team_management': True}), 'price_monthly': 29.0},
         }
-    },
-    'pro': {
-        'name': 'Pro',
-        'career_analyses_limit': 30,
-        'resume_uploads_limit': 10,
-        'chatbot_messages_limit': 300,
-        'features': {
-            'career_analysis': True,
-            'resume_upload': True,
-            'chatbot': True,
-            'skill_roadmap': True,
-            'export_results': True,
-            'priority_support': True
+        return defaults.get(tier, defaults['free'])
+
+    @staticmethod
+    def can_use_feature(user_id, feature_type, tier='free'):
+        limits = UsageTracker.get_tier_limits(tier)
+        today = datetime.utcnow().strftime('%Y-%m-%d')
+        db = get_db()
+        uid = str(user_id)
+
+        field_map = {
+            'career_analysis': ('career_analyses_used', 'career_analyses_limit'),
+            'resume_upload': ('resume_uploads_used', 'resume_uploads_limit'),
+            'chatbot_message': ('chatbot_messages_used', 'chatbot_messages_limit'),
         }
-    },
-    'business': {
-        'name': 'Business',
-        'career_analyses_limit': 999999,
-        'resume_uploads_limit': 999999,
-        'chatbot_messages_limit': 999999,
-        'features': {
-            'career_analysis': True,
-            'resume_upload': True,
-            'chatbot': True,
-            'skill_roadmap': True,
-            'export_results': True,
-            'priority_support': True,
-            'team_management': True,
-            'api_access': True
+        if feature_type not in field_map:
+            return False, 'Unknown feature'
+
+        used_col, limit_col = field_map[feature_type]
+        limit = limits[limit_col]
+        daily = db.execute(
+            f'SELECT {used_col} FROM usage_tracking_daily WHERE user_id = ? AND date = ?',
+            (uid, today)
+        ).fetchone()
+        used = daily[used_col] if daily else 0
+
+        if used >= limit:
+            return False, f'Daily limit reached for {feature_type.replace("_", " ")} ({used}/{limit}).'
+        return True, f'{used}/{limit} used today'
+
+    @staticmethod
+    def increment_usage(user_id, feature_type):
+        today = datetime.utcnow().strftime('%Y-%m-%d')
+        year_month = datetime.utcnow().strftime('%Y-%m')
+        now = datetime.utcnow().isoformat()
+        db = get_db()
+        uid = str(user_id)
+
+        col_map = {
+            'career_analysis': 'career_analyses_used',
+            'resume_upload': 'resume_uploads_used',
+            'chatbot_message': 'chatbot_messages_used',
         }
-    }
-}
+        col = col_map.get(feature_type)
+        if not col:
+            return False
 
-
-# ==================== USER TIER MANAGEMENT ====================
-
-def get_user_tier(user_id):
-    """Get user's current tier."""
-    db = get_db()
-    user = db.execute('SELECT tier, is_premium FROM users WHERE id = ?', (user_id,)).fetchone()
-    if not user:
-        return None
-    return {
-        'tier': user['tier'] or 'free',
-        'is_premium': bool(user['is_premium']),
-        'tier_config': DEFAULT_TIER_CONFIG.get(user['tier'] or 'free')
-    }
-
-
-def upgrade_user_tier(user_id, new_tier):
-    """Upgrade user to a new tier."""
-    db = get_db()
-    if new_tier not in DEFAULT_TIER_CONFIG:
-        return {'error': 'Invalid tier'}
-    
-    is_premium = 1 if new_tier != 'free' else 0
-    now = datetime.utcnow().isoformat()
-    
-    try:
         db.execute(
-            'UPDATE users SET tier = ?, is_premium = ?, updated_at = ? WHERE id = ?',
-            (new_tier, is_premium, now, user_id)
+            'INSERT OR IGNORE INTO usage_tracking_daily (user_id, date, created_at) VALUES (?, ?, ?)',
+            (uid, today, now)
+        )
+        db.execute(f'UPDATE usage_tracking_daily SET {col} = {col} + 1 WHERE user_id = ? AND date = ?', (uid, today))
+
+        db.execute(
+            'INSERT OR IGNORE INTO usage_tracking_monthly (user_id, year_month, created_at) VALUES (?, ?, ?)',
+            (uid, year_month, now)
+        )
+        db.execute(f'UPDATE usage_tracking_monthly SET {col} = {col} + 1 WHERE user_id = ? AND year_month = ?', (uid, year_month))
+        db.commit()
+        return True
+
+    @staticmethod
+    def get_usage_summary(user_id, tier='free'):
+        today = datetime.utcnow().strftime('%Y-%m-%d')
+        db = get_db()
+        uid = str(user_id)
+        limits = UsageTracker.get_tier_limits(tier)
+        daily = db.execute('SELECT * FROM usage_tracking_daily WHERE user_id = ? AND date = ?', (uid, today)).fetchone()
+
+        ca_used = daily['career_analyses_used'] if daily else 0
+        ru_used = daily['resume_uploads_used'] if daily else 0
+        cb_used = daily['chatbot_messages_used'] if daily else 0
+
+        return {
+            'tier': tier,
+            'career_analyses': {'used': ca_used, 'limit': limits['career_analyses_limit'], 'remaining': max(0, limits['career_analyses_limit'] - ca_used)},
+            'resume_uploads': {'used': ru_used, 'limit': limits['resume_uploads_limit'], 'remaining': max(0, limits['resume_uploads_limit'] - ru_used)},
+            'chatbot_messages': {'used': cb_used, 'limit': limits['chatbot_messages_limit'], 'remaining': max(0, limits['chatbot_messages_limit'] - cb_used)},
+        }
+
+
+class SubscriptionManager:
+    """Manage user tiers and subscriptions cleanly."""
+
+    @staticmethod
+    def create_subscription(user_id, tier='free'):
+        db = get_db()
+        uid = str(user_id)
+        now = datetime.utcnow().isoformat()
+        db.execute(
+            '''INSERT INTO subscriptions (user_id, tier, status, current_period_start, created_at, updated_at)
+               VALUES (?, ?, 'active', ?, ?, ?)
+               ON CONFLICT(user_id) DO UPDATE SET tier = excluded.tier, updated_at = excluded.updated_at''',
+            (uid, tier, now, now, now)
         )
         db.commit()
-        return {'success': True, 'tier': new_tier}
-    except Exception as e:
-        db.rollback()
-        return {'error': str(e)}
+        return {'user_id': uid, 'tier': tier, 'status': 'active'}
 
+    @staticmethod
+    def get_subscription(user_id):
+        db = get_db()
+        sub = db.execute('SELECT * FROM subscriptions WHERE user_id = ?', (str(user_id),)).fetchone()
+        if sub:
+            return dict(sub)
+        return {'user_id': str(user_id), 'tier': 'free', 'status': 'active'}
 
-def get_tier_config(tier_name):
-    """Get configuration for a specific tier."""
-    return DEFAULT_TIER_CONFIG.get(tier_name, DEFAULT_TIER_CONFIG['free'])
-
-
-# ==================== USAGE TRACKING ====================
-
-def get_today_usage(user_id):
-    """Get user's usage today."""
-    db = get_db()
-    today = datetime.utcnow().date().isoformat()
-    
-    usage = db.execute(
-        'SELECT * FROM usage_tracking_daily WHERE user_id = ? AND date = ?',
-        (user_id, today)
-    ).fetchone()
-    
-    if not usage:
-        return {
-            'career_analyses_used': 0,
-            'resume_uploads_used': 0,
-            'chatbot_messages_used': 0
-        }
-    
-    return {
-        'career_analyses_used': usage['career_analyses_used'],
-        'resume_uploads_used': usage['resume_uploads_used'],
-        'chatbot_messages_used': usage['chatbot_messages_used']
-    }
-
-
-def get_month_usage(user_id):
-    """Get user's usage this month."""
-    db = get_db()
-    today = datetime.utcnow().date()
-    year_month = today.strftime('%Y-%m')
-    
-    usage = db.execute(
-        'SELECT * FROM usage_tracking_monthly WHERE user_id = ? AND year_month = ?',
-        (user_id, year_month)
-    ).fetchone()
-    
-    if not usage:
-        return {
-            'career_analyses_used': 0,
-            'resume_uploads_used': 0,
-            'chatbot_messages_used': 0
-        }
-    
-    return {
-        'career_analyses_used': usage['career_analyses_used'],
-        'resume_uploads_used': usage['resume_uploads_used'],
-        'chatbot_messages_used': usage['chatbot_messages_used']
-    }
-
-
-def increment_usage(user_id, usage_type):
-    """Increment a usage counter (daily & monthly)."""
-    db = get_db()
-    today = datetime.utcnow().date().isoformat()
-    year_month = datetime.utcnow().date().strftime('%Y-%m')
-    now = datetime.utcnow().isoformat()
-    
-    if usage_type not in ['career_analyses_used', 'resume_uploads_used', 'chatbot_messages_used']:
-        return {'error': 'Invalid usage type'}
-    
-    try:
-        # Update or insert daily tracking
-        existing_daily = db.execute(
-            'SELECT id FROM usage_tracking_daily WHERE user_id = ? AND date = ?',
-            (user_id, today)
-        ).fetchone()
-        
-        if existing_daily:
-            db.execute(
-                f'UPDATE usage_tracking_daily SET {usage_type} = {usage_type} + 1 WHERE user_id = ? AND date = ?',
-                (user_id, today)
-            )
-        else:
-            cols = ', '.join([f'{usage_type}'] if usage_type else [])
-            vals = ', '.join(['?'] if usage_type else [])
-            db.execute(
-                f'INSERT INTO usage_tracking_daily (user_id, date, {usage_type}, created_at) VALUES (?, ?, 1, ?)',
-                (user_id, today, now)
-            )
-        
-        # Update or insert monthly tracking
-        existing_monthly = db.execute(
-            'SELECT id FROM usage_tracking_monthly WHERE user_id = ? AND year_month = ?',
-            (user_id, year_month)
-        ).fetchone()
-        
-        if existing_monthly:
-            db.execute(
-                f'UPDATE usage_tracking_monthly SET {usage_type} = {usage_type} + 1 WHERE user_id = ? AND year_month = ?',
-                (user_id, year_month)
-            )
-        else:
-            db.execute(
-                f'INSERT INTO usage_tracking_monthly (user_id, year_month, {usage_type}, created_at) VALUES (?, ?, 1, ?)',
-                (user_id, year_month, now)
-            )
-        
+    @staticmethod
+    def upgrade_tier(user_id, new_tier):
+        if new_tier not in ('free', 'pro', 'business'):
+            return False, 'Invalid tier'
+        db = get_db()
+        uid = str(user_id)
+        now = datetime.utcnow().isoformat()
+        is_prem = 1 if new_tier in ('pro', 'business') else 0
+        db.execute('UPDATE users SET tier = ?, is_premium = ?, updated_at = ? WHERE id = ?', (new_tier, is_prem, now, int(user_id)))
+        db.execute(
+            '''INSERT INTO subscriptions (user_id, tier, status, current_period_start, updated_at, created_at)
+               VALUES (?, ?, 'active', ?, ?, ?)
+               ON CONFLICT(user_id) DO UPDATE SET tier = excluded.tier, status = 'active', updated_at = excluded.updated_at''',
+            (uid, new_tier, now, now, now)
+        )
         db.commit()
-        return {'success': True}
-    except Exception as e:
-        db.rollback()
-        return {'error': str(e)}
+        return True, f'Plan updated to {new_tier}'
 
+    @staticmethod
+    def start_trial(user_id):
+        db = get_db()
+        uid = str(user_id)
+        now = datetime.utcnow().isoformat()
+        from datetime import timedelta
+        ends = (datetime.utcnow() + timedelta(days=7)).isoformat()
+        db.execute(
+            '''INSERT INTO subscriptions (user_id, tier, status, trial_started_at, trial_ends_at, current_period_start, updated_at, created_at)
+               VALUES (?, 'pro', 'trialing', ?, ?, ?, ?, ?)
+               ON CONFLICT(user_id) DO UPDATE SET tier = 'pro', status = 'trialing', trial_started_at = excluded.trial_started_at, trial_ends_at = excluded.trial_ends_at, updated_at = excluded.updated_at''',
+            (uid, now, ends, now, now, now)
+        )
+        db.execute('UPDATE users SET tier = ?, is_premium = 1, updated_at = ? WHERE id = ?', ('pro', now, int(user_id)))
+        db.commit()
+        return {'success': True, 'tier': 'pro', 'trial_ends_at': ends}
 
-# ==================== USAGE LIMITS & ENFORCEMENT ====================
-
-def check_usage_limit(user_id, usage_type):
-    """
-    Check if user has exceeded their usage limit.
-    Returns: {'allowed': True/False, 'remaining': int, 'limit': int, 'message': str}
-    """
-    user_tier = get_user_tier(user_id)
-    if not user_tier:
-        return {'allowed': False, 'message': 'User not found'}
-    
-    tier_config = user_tier['tier_config']
-    limit_key = usage_type
-    
-    limit = tier_config.get(limit_key, 0)
-    
-    # Premium/enterprise users have no hard limit
-    if user_tier['is_premium']:
-        return {'allowed': True, 'remaining': limit, 'limit': limit, 'message': 'Unlimited'}
-    
-    # Check usage
-    today_usage = get_today_usage(user_id)
-    used = today_usage.get(usage_type, 0)
-    remaining = max(0, limit - used)
-    
-    allowed = used < limit
-    
-    message = ''
-    if not allowed:
-        message = f"You've reached your daily limit of {limit} {usage_type.replace('_', ' ')}. Upgrade to Pro for unlimited access."
-    elif remaining <= 1 and limit > 0:
-        message = f"Only 1 {usage_type.split('_')[0]} remaining today. Upgrade to Pro for unlimited access."
-    
-    return {
-        'allowed': allowed,
-        'remaining': remaining,
-        'limit': limit,
-        'used': used,
-        'message': message,
-        'tier': user_tier['tier']
-    }
-
-
-def get_usage_context(user_id):
-    """Get complete usage context for a user (for displaying in UI)."""
-    user_tier = get_user_tier(user_id)
-    if not user_tier:
-        return None
-    
-    tier_config = user_tier['tier_config']
-    today_usage = get_today_usage(user_id)
-    month_usage = get_month_usage(user_id)
-    
-    return {
-        'tier': user_tier['tier'],
-        'is_premium': user_tier['is_premium'],
-        'features': tier_config['features'],
-        'today': {
-            'career_analyses': {
-                'used': today_usage['career_analyses_used'],
-                'limit': tier_config['career_analyses_limit'],
-                'remaining': max(0, tier_config['career_analyses_limit'] - today_usage['career_analyses_used'])
-            },
-            'resume_uploads': {
-                'used': today_usage['resume_uploads_used'],
-                'limit': tier_config['resume_uploads_limit'],
-                'remaining': max(0, tier_config['resume_uploads_limit'] - today_usage['resume_uploads_used'])
-            },
-            'chatbot_messages': {
-                'used': today_usage['chatbot_messages_used'],
-                'limit': tier_config['chatbot_messages_limit'],
-                'remaining': max(0, tier_config['chatbot_messages_limit'] - today_usage['chatbot_messages_used'])
-            }
-        },
-        'month': {
-            'career_analyses': {
-                'used': month_usage['career_analyses_used'],
-                'limit': tier_config['career_analyses_limit'] * 30,
-            },
-            'resume_uploads': {
-                'used': month_usage['resume_uploads_used'],
-                'limit': tier_config['resume_uploads_limit'] * 30,
-            },
-            'chatbot_messages': {
-                'used': month_usage['chatbot_messages_used'],
-                'limit': tier_config['chatbot_messages_limit'] * 30,
-            }
-        }
-    }
-
-
-# ==================== FEATURE FLAGS ====================
-
-def has_feature(user_id, feature_name):
-    """Check if user has access to a specific feature."""
-    user_tier = get_user_tier(user_id)
-    if not user_tier:
-        return False
-    
-    features = user_tier['tier_config'].get('features', {})
-    return features.get(feature_name, False)
-
-
-def get_user_features(user_id):
-    """Get all enabled features for user."""
-    user_tier = get_user_tier(user_id)
-    if not user_tier:
-        return {}
-    
-    return user_tier['tier_config'].get('features', {})
+    @staticmethod
+    def cancel_subscription(user_id):
+        return SubscriptionManager.upgrade_tier(user_id, 'free')

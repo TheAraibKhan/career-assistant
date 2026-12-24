@@ -112,25 +112,29 @@ class ResumeTextExtractor:
         
         try:
             doc = Document(file_path)
-            
-            if not doc.paragraphs:
-                return None, ["DOCX document contains no paragraphs"]
-            
-            paragraphs = []
+            parts = []
+
             for para in doc.paragraphs:
                 if para.text and para.text.strip():
-                    paragraphs.append(para.text)
-            
-            if not paragraphs:
-                return None, ["No text content found in document"]
-            
-            text = '\n'.join(paragraphs)
-            
+                    parts.append(para.text.strip())
+
+            # Also extract text inside tables (common in resume layouts)
+            for table in getattr(doc, 'tables', []) or []:
+                for row in table.rows:
+                    cells = [c.text.strip() for c in row.cells if c.text and c.text.strip()]
+                    if cells:
+                        parts.append(' | '.join(dict.fromkeys(cells)))
+
+            if not parts:
+                return None, ["No text content found in DOCX document"]
+
+            text = '\n'.join(parts)
+
             if len(text.strip()) < 50:
                 warnings.append("Extracted text is very short - may be corrupted")
-            
+
             return text, warnings
-            
+
         except Exception as e:
             return None, [f"DOCX reading error: {str(e)}"]
     
@@ -260,46 +264,46 @@ class ResumeAnalyzer:
         word_count = len(text.split())
         scores['word_count'] = word_count
         
-        # ATS Score: presence of key sections + keyword density
+        # ATS Score: presence of key sections + keyword density (clamped 0-100)
         ats_sections = ['experience', 'skills', 'education', 'contact']
         sections_found = sum(1 for sec in ats_sections if sec in text_lower)
-        scores['ats_score'] = 30 + (sections_found * 15)
-        
+        scores['ats_score'] = min(100, 25 + (sections_found * 15))
+
         # ATS: bonus for action verbs
-        action_verbs = ['managed', 'led', 'developed', 'designed', 'implemented', 
+        action_verbs = ['managed', 'led', 'developed', 'designed', 'implemented',
                        'achieved', 'improved', 'created', 'increased', 'reduced']
         verb_count = sum(text_lower.count(verb) for verb in action_verbs)
-        scores['ats_score'] += min(20, verb_count * 2)
-        
+        scores['ats_score'] = min(100, scores['ats_score'] + min(20, verb_count * 2))
+
         # Keyword score: technical terms
-        tech_keywords = ['python', 'javascript', 'sql', 'aws', 'git', 'api', 
+        tech_keywords = ['python', 'javascript', 'sql', 'aws', 'git', 'api',
                         'database', 'project', 'team', 'system', 'cloud']
         keyword_count = sum(1 for kw in tech_keywords if kw in text_lower)
-        scores['keyword_score'] = 20 + (keyword_count * 8)
-        
+        scores['keyword_score'] = min(100, 20 + (keyword_count * 8))
+
         # Formatting score: word count and structure
         if 300 < word_count < 1000:
-            scores['formatting_score'] = 85
+            scores['formatting_score'] = 80
         elif 200 < word_count < 1500:
-            scores['formatting_score'] = 70
+            scores['formatting_score'] = 68
         elif word_count > 100:
-            scores['formatting_score'] = 60
+            scores['formatting_score'] = 55
         else:
             scores['formatting_score'] = 40
-        
+
         # Line/section diversity (indicates structure)
         lines = [l.strip() for l in text.split('\n') if l.strip()]
-        scores['formatting_score'] += min(10, len(lines) // 10)
-        
+        scores['formatting_score'] = min(100, scores['formatting_score'] + min(12, len(lines) // 10))
+
         # Completeness: presence of key sections
         completeness_items = ['education', 'experience', 'skills', 'certification', 'achievement']
         items_found = sum(1 for item in completeness_items if item in text_lower)
-        scores['completeness_score'] = 40 + (items_found * 12)
-        
+        scores['completeness_score'] = min(100, 35 + (items_found * 13))
+
         # Content quality: quantified results
         has_numbers = bool(re.search(r'\d+[%$]|\d+x|increased \d+|decreased \d+', text))
         has_metrics = sum(1 for m in ['%', '$', 'x'] if m in text)
-        scores['content_quality'] = 50 + (int(has_numbers) * 30) + min(15, has_metrics * 5)
+        scores['content_quality'] = min(100, 45 + (int(has_numbers) * 30) + min(15, has_metrics * 5))
         
         # Section count
         section_keywords = ['experience', 'skills', 'education', 'projects', 'awards', 'certification']
@@ -375,3 +379,34 @@ class ResumeAnalyzer:
 
 # Import for regex usage
 import re
+
+
+def parse_resume(text: str) -> Dict:
+    """Structured resume analysis returning skills, clamped scores, priority gaps, and recommendations."""
+    from services.resume_parser_saas import ResumeParser
+    raw = text or ""
+    parser = ResumeParser()
+    parsed = parser.parse_text(raw)
+    scores = ResumeAnalyzer._calculate_scores(raw)
+    suggestions = ResumeAnalyzer._generate_suggestions(scores)
+    overall = int(scores.get('overall_score', 0))
+    req = ['git', 'sql', 'python', 'javascript', 'apis', 'testing', 'cloud', 'docker']
+    low = raw.lower()
+    priority_gaps = [k.title() for k in req if k not in low][:5]
+    return {
+        'overall_score': max(0, min(100, overall)),
+        'breakdown': {
+            'ats': scores.get('ats_score', 0),
+            'keywords': scores.get('keyword_score', 0),
+            'format': scores.get('formatting_score', 0),
+            'completeness': scores.get('completeness_score', 0),
+            'content_quality': scores.get('content_quality', 0),
+        },
+        'skills': parsed.get('skills', []),
+        'technical_skills': parsed.get('technical_skills', []),
+        'soft_skills': parsed.get('soft_skills', []),
+        'experience_years': parsed.get('experience_years', 0),
+        'education': parsed.get('education', []),
+        'recommendations': suggestions,
+        'priority_gaps': priority_gaps,
+    }

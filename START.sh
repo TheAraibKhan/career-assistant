@@ -1,57 +1,26 @@
-#!/bin/bash
-# Smart Career Assistant - Quick Start Guide
-# This script helps you get started with the redesigned SaaS platform
+#!/usr/bin/env bash
+set -e
 
-echo "================================"
-echo "🚀 Smart Career Assistant SaaS"
-echo "================================"
-echo ""
+echo "Starting CareerAssist..."
 
-# Check Python
-echo "Checking Python installation..."
-python --version
-if [ $? -ne 0 ]; then
-    echo "❌ Python not found. Please install Python 3.8+"
-    exit 1
+if ! command -v python3 >/dev/null 2>&1; then
+  echo "Error: python3 is required (Python 3.9+)."
+  exit 1
 fi
-echo "✅ Python found"
-echo ""
 
-# Install dependencies
-echo "Installing/updating dependencies..."
-pip install -r requirements.txt
-if [ $? -ne 0 ]; then
-    echo "❌ Failed to install dependencies"
-    exit 1
+python3 -m pip install -q -r requirements.txt
+
+if [ "${SKIP_TESTS:-0}" != "1" ]; then
+  echo "Running test suite..."
+  python3 -m pytest -q || echo "Warning: some tests reported failures."
 fi
-echo "✅ Dependencies installed"
-echo ""
 
-# Run tests
-echo "Running integration tests..."
-python test_integration_saas.py
-if [ $? -ne 0 ]; then
-    echo "⚠️  Some tests failed - check output above"
-else
-    echo "✅ All integration tests passed!"
-fi
 echo ""
-
-# Start application
+echo "CareerAssist is running at http://localhost:5000"
+echo "  Home:             http://localhost:5000/"
+echo "  Workspace:        http://localhost:5000/app"
+echo "  Resume Lab:       http://localhost:5000/app/resume-lab"
+echo "  Guidance Hub:     http://localhost:5000/guidance/"
+echo "  ATS Diagnostics:  http://localhost:5000/features/ats-detection"
 echo ""
-echo "================================"
-echo "Starting application..."
-echo "================================"
-echo ""
-echo "The application will be available at: http://localhost:5000"
-echo ""
-echo "Quick Links:"
-echo "  • Home: http://localhost:5000/"
-echo "  • Resume Upload: http://localhost:5000/resume/upload"
-echo "  • Chatbot (requires login): http://localhost:5000/chatbot/"
-echo "  • API Greeting: http://localhost:5000/api/chat/greeting"
-echo ""
-echo "Press Ctrl+C to stop the server"
-echo ""
-
-python app.py
+python3 app.py

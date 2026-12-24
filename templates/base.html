@@ -1,549 +1,111 @@
-<!doctype html>
+{% from 'partials/icons.html' import icon %}
+<!DOCTYPE html>
 <html lang="en">
-  <head>
-    <!-- Dark mode: apply theme before render to avoid flash -->
-    <script>
-      (function () {
-        const saved = localStorage.getItem("careerassist-theme");
-        const prefersDark = window.matchMedia(
-          "(prefers-color-scheme: dark)",
-        ).matches;
-        if (saved === "dark" || (!saved && prefersDark)) {
-          document.documentElement.setAttribute("data-theme", "dark");
-        }
-      })();
-    </script>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>{% block title %}CareerAssist{% endblock %}</title>
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{% block title %}Career Assistant — Career Readiness, ATS Resume & Skill Roadmaps{% endblock %}</title>
+  <meta name="description" content="{% block meta_description %}Concrete career readiness diagnostics, ATS resume checking, and step-by-step skill roadmaps built for students and early-career professionals.{% endblock %}">
+  <link rel="icon" type="image/svg+xml" href="{{ url_for('favicon') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}">
+  <script>
+    (function() {
+      var saved = localStorage.getItem('ca_theme');
+      if (saved === 'dark' || (!saved && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
+        document.documentElement.setAttribute('data-theme', 'dark');
+      }
+    })();
+  </script>
+  {% block head %}{% endblock %}
+</head>
+<body>
+  <a class="skip-link" href="#main-content">Skip to main content</a>
 
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link
-      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap"
-      rel="stylesheet"
-    />
+  <header class="site-header">
+    <div class="site-header-inner">
+      <a class="brand" href="{{ url_for('home') }}">
+        <span class="brand-mark" aria-hidden="true">CA</span>
+        <span>Career Assistant</span>
+      </a>
 
-    <link
-      rel="stylesheet"
-      href="{{ url_for('static', filename='design_tokens.css') }}"
-    />
-    <link
-      rel="stylesheet"
-      href="{{ url_for('static', filename='components.css') }}"
-    />
-    <link
-      rel="stylesheet"
-      href="{{ url_for('static', filename='utilities.css') }}"
-    />
+      <nav class="site-nav {% if current_path in ['/', '/how-it-works', '/pricing', '/contact'] %}{% endif %}" id="site-nav" aria-label="Main navigation">
+        <a href="{{ url_for('how_it_works') }}" class="{% if current_path == '/how-it-works' %}active{% endif %}">How it works</a>
+        <a href="{{ url_for('home') }}#role-explorer">Role library</a>
+        <a href="{{ url_for('pricing') }}" class="{% if current_path == '/pricing' %}active{% endif %}">Pricing</a>
+        <a href="{{ url_for('contact') }}" class="{% if current_path == '/contact' %}active{% endif %}">Contact</a>
+      </nav>
 
-    <!-- Tailwind v3 CDN -->
-    <script src="https://cdn.tailwindcss.com"></script>
-    <script src="{{ url_for('static', filename='js/tailwind.config.js') }}"></script>
-
-    <style>
-      /* NAVBAR - Premium & Professional */
-      .navbar {
-        position: sticky;
-        top: 0;
-        z-index: 1000;
-        background: rgba(255, 255, 255, 0.95);
-        backdrop-filter: blur(12px);
-        -webkit-backdrop-filter: blur(12px);
-        border-bottom: 1px solid rgba(229, 231, 235, 0.8);
-        padding: 0.875rem 2.5rem;
-        display: flex;
-        justify-content: space-between;
-        align-items: center;
-        gap: 3rem;
-        box-shadow: 0 1px 3px rgba(0, 0, 0, 0.02);
-      }
-
-      .navbar-left {
-        display: flex;
-        align-items: center;
-        gap: 3rem;
-      }
-
-      .navbar-logo {
-        font-size: 1.375rem;
-        font-weight: 700;
-        text-decoration: none;
-        background: linear-gradient(135deg, #9333ea 0%, #ec4899 100%);
-        -webkit-background-clip: text;
-        -webkit-text-fill-color: transparent;
-        background-clip: text;
-        letter-spacing: -0.02em;
-        transition: opacity var(--transition-base);
-      }
-
-      .navbar-logo:hover {
-        opacity: 0.85;
-      }
-
-      .navbar-nav {
-        display: flex;
-        gap: 0.5rem;
-        align-items: center;
-      }
-
-      .navbar-nav a {
-        padding: 0.5rem 0.875rem;
-        color: #6b7280;
-        text-decoration: none;
-        font-weight: 500;
-        font-size: 0.9375rem;
-        border-radius: 0.375rem;
-        transition: all var(--transition-base);
-        position: relative;
-      }
-
-      .navbar-nav a:hover {
-        color: var(--text-primary);
-        background: rgba(147, 51, 234, 0.04);
-      }
-
-      .navbar-nav a.active {
-        color: var(--primary);
-        background: rgba(147, 51, 234, 0.08);
-        font-weight: 600;
-      }
-
-      .navbar-actions {
-        display: flex;
-        align-items: center;
-        gap: 0.75rem;
-      }
-
-      .btn {
-        padding: 0.5rem 1.125rem;
-        border: none;
-        border-radius: 0.5rem;
-        font-weight: 600;
-        font-size: 0.9375rem;
-        cursor: pointer;
-        transition: all var(--transition-base);
-        text-decoration: none;
-        display: inline-block;
-      }
-
-      .btn-primary {
-        background: linear-gradient(135deg, #9333ea 0%, #7c3aed 100%);
-        color: white;
-        box-shadow: 0 2px 8px rgba(147, 51, 234, 0.25);
-      }
-
-      .btn-primary:hover {
-        background: linear-gradient(135deg, #7c3aed 0%, #6d28d9 100%);
-        box-shadow: 0 4px 12px rgba(147, 51, 234, 0.35);
-        transform: translateY(-1px);
-      }
-
-      .btn-primary:active {
-        transform: translateY(0);
-        box-shadow: 0 2px 6px rgba(147, 51, 234, 0.2);
-      }
-
-      .btn-secondary {
-        background: transparent;
-        color: var(--text-secondary);
-        border: none;
-        padding: 0.5rem 0.875rem;
-      }
-
-      .btn-secondary:hover {
-        color: var(--text-primary);
-        background: rgba(147, 51, 234, 0.04);
-      }
-
-      .navbar-user-menu {
-        position: relative;
-      }
-
-      .navbar-user-btn {
-        background: none;
-        border: none;
-        cursor: pointer;
-        font-weight: 500;
-        font-size: 0.9375rem;
-        color: #6b7280;
-        display: flex;
-        align-items: center;
-        gap: 0.5rem;
-        padding: 0.5rem 0.75rem;
-        border-radius: 0.375rem;
-        transition: all var(--transition-base);
-      }
-
-      .navbar-user-btn:hover {
-        color: var(--text-primary);
-        background: rgba(147, 51, 234, 0.04);
-      }
-
-      .navbar-user-dropdown {
-        position: absolute;
-        top: 100%;
-        right: 0;
-        background: var(--bg-primary);
-        border: 1px solid var(--border);
-        border-radius: 0.5rem;
-        margin-top: 0.5rem;
-        min-width: 150px;
-        display: none;
-        flex-direction: column;
-        box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1);
-      }
-
-      .navbar-user-dropdown.show {
-        display: flex;
-        animation: slideDown 200ms cubic-bezier(0.4, 0, 0.2, 1);
-      }
-
-      @keyframes slideDown {
-        from {
-          opacity: 0;
-          transform: translateY(-8px);
-        }
-        to {
-          opacity: 1;
-          transform: translateY(0);
-        }
-      }
-
-      .navbar-user-dropdown a {
-        padding: 0.75rem 1rem;
-        color: var(--text-secondary);
-        text-decoration: none;
-        border-bottom: 1px solid var(--border);
-        transition: all 150ms ease;
-      }
-
-      .navbar-user-dropdown a:last-child {
-        border-bottom: none;
-      }
-
-      .navbar-user-dropdown a:hover {
-        background: var(--bg-secondary);
-        color: var(--primary);
-      }
-
-      @media (max-width: 768px) {
-        .navbar {
-          flex-direction: column;
-          gap: 1rem;
-          align-items: stretch;
-        }
-
-        .navbar-nav {
-          flex-direction: column;
-          width: 100%;
-        }
-
-        .navbar-actions {
-          width: 100%;
-        }
-      }
-
-      /* MAIN CONTENT */
-      .container {
-        max-width: 1200px;
-        margin: 0 auto;
-        padding: 2rem;
-      }
-
-      .content {
-        min-height: calc(100vh - 200px);
-      }
-
-      /* FOOTER */
-      .footer {
-        background: var(--bg-secondary);
-        border-top: 1px solid var(--border);
-        padding: 2rem;
-        margin-top: 4rem;
-        text-align: center;
-        color: var(--text-muted);
-      }
-
-      /* ALERTS */
-      .alert {
-        padding: 1rem;
-        border-radius: 0.5rem;
-        margin-bottom: 1rem;
-      }
-
-      .alert-success {
-        background: rgba(16, 185, 129, 0.05);
-        color: var(--success);
-        border: 1px solid var(--success);
-        border-left: 4px solid var(--success);
-      }
-
-      .alert-error {
-        background: rgba(239, 68, 68, 0.05);
-        color: #991b1b;
-        border: 1px solid rgba(239, 68, 68, 0.2);
-        border-left: 4px solid #ef4444;
-      }
-
-      /* DARK MODE TOGGLE BUTTON */
-      .dark-mode-toggle {
-        background: none;
-        border: 1px solid var(--border);
-        border-radius: 0.5rem;
-        width: 36px;
-        height: 36px;
-        cursor: pointer;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        color: var(--text-muted);
-        transition: all 200ms cubic-bezier(0.4, 0, 0.2, 1);
-        flex-shrink: 0;
-      }
-
-      .dark-mode-toggle:hover {
-        color: var(--primary);
-        border-color: rgba(147, 51, 234, 0.4);
-        background: rgba(147, 51, 234, 0.06);
-        transform: rotate(12deg);
-      }
-
-      .dark-mode-toggle .icon-sun {
-        display: block;
-      }
-      .dark-mode-toggle .icon-moon {
-        display: none;
-      }
-      [data-theme="dark"] .dark-mode-toggle .icon-sun {
-        display: none;
-      }
-      [data-theme="dark"] .dark-mode-toggle .icon-moon {
-        display: block;
-      }
-
-      /* DARK MODE NAVBAR OVERRIDES */
-      [data-theme="dark"] .navbar {
-        background: rgba(15, 23, 42, 0.97);
-        border-bottom-color: rgba(45, 55, 72, 0.8);
-      }
-      [data-theme="dark"] .navbar-nav a {
-        color: #94a3b8;
-      }
-      [data-theme="dark"] .navbar-nav a:hover {
-        color: var(--text-primary);
-        background: rgba(147, 51, 234, 0.08);
-      }
-      [data-theme="dark"] .navbar-nav a.active {
-        color: var(--primary);
-        background: rgba(147, 51, 234, 0.12);
-      }
-      [data-theme="dark"] .navbar-user-btn {
-        color: #94a3b8;
-      }
-      [data-theme="dark"] .navbar-user-dropdown {
-        background: #1e293b;
-        border-color: #2d3748;
-        box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.5);
-      }
-      [data-theme="dark"] .navbar-user-dropdown a {
-        color: #94a3b8;
-        border-bottom-color: #2d3748;
-      }
-      [data-theme="dark"] .navbar-user-dropdown a:hover {
-        background: #162032;
-        color: var(--primary);
-      }
-      [data-theme="dark"] .btn-secondary {
-        color: #94a3b8;
-      }
-      [data-theme="dark"] .btn-secondary:hover {
-        color: var(--text-primary);
-        background: rgba(147, 51, 234, 0.08);
-      }
-      [data-theme="dark"] .footer {
-        background: #1e293b;
-        border-top-color: #2d3748;
-      }
-      [data-theme="dark"] .alert-success {
-        background: rgba(16, 185, 129, 0.08);
-      }
-      [data-theme="dark"] .alert-error {
-        background: rgba(239, 68, 68, 0.08);
-        color: #fca5a5;
-      }
-    </style>
-    {% block extra_css %}{% endblock %}
-  </head>
-  <body>
-    <!-- NAVBAR -->
-    <nav class="navbar">
-      <div class="navbar-left">
-        <a href="/" class="navbar-logo">CareerAssist</a>
-
-        {% if current_user.is_authenticated %}
-        <!-- LOGGED IN NAVBAR -->
-        <div class="navbar-nav">
-          <a
-            href="/app"
-            class="{% if '/app' in request.path %}active{% endif %}"
-            >Dashboard</a
-          >
-          <a
-            href="/app/journey"
-            class="{% if 'journey' in request.path %}active{% endif %}"
-            >Journey</a
-          >
-          <a
-            href="/app/resume-lab"
-            class="{% if 'resume' in request.path %}active{% endif %}"
-            >Resume Lab</a
-          >
-          <a
-            href="/app/insights"
-            class="{% if 'insights' in request.path %}active{% endif %}"
-            >Insights</a
-          >
-          <a
-            href="/contact"
-            class="{% if request.path.startswith('/contact') %}active{% endif %}"
-            >Contact</a
-          >
-        </div>
+      <div class="site-actions">
+        <button type="button" class="icon-btn" data-theme-toggle aria-label="Toggle color theme" title="Toggle theme">
+          {{ icon('moon', 'icon icon-sm') }}
+        </button>
+        {% if current_user %}
+          <a href="{{ url_for('career_ai.dashboard') }}" class="btn btn-primary btn-sm">Open Workspace</a>
+          <a href="{{ url_for('auth.logout') }}" class="btn btn-ghost btn-sm">Sign out</a>
         {% else %}
-        <!-- LOGGED OUT NAVBAR -->
-        <div class="navbar-nav">
-          <a href="/" class="{% if request.path == '/' %}active{% endif %}"
-            >Home</a
-          >
-          <a href="/#how-it-works">How It Works</a>
-          <a href="/#features">Features</a>
-          <a
-            href="/contact"
-            class="{% if request.path.startswith('/contact') %}active{% endif %}"
-            >Contact</a
-          >
-        </div>
+          <a href="{{ url_for('auth.login') }}" class="btn btn-ghost btn-sm">Sign in</a>
+          <a href="{{ url_for('auth.register') }}" class="btn btn-primary btn-sm">Get started free</a>
         {% endif %}
-      </div>
-
-      <div class="navbar-actions">
-        {% if current_user.is_authenticated %}
-        <!-- USER MENU -->
-        <div class="navbar-user-menu">
-          <button class="navbar-user-btn" onclick="toggleUserMenu()">
-            👤 {{ current_user.name or 'Profile' }}
-            <span style="font-size: 0.75rem">▼</span>
-          </button>
-          <div class="navbar-user-dropdown" id="userDropdown">
-            <a href="/user/profile">My Profile</a>
-            <a href="/user/data">My Resume History</a>
-            <a href="/user/settings">Settings</a>
-            <a href="/auth/logout">Logout</a>
-          </div>
-        </div>
-        {% else %}
-        <a href="/auth/login" class="btn btn-secondary">Sign In</a>
-        <a href="/auth/register" class="btn btn-primary">Get Started</a>
-        {% endif %}
-        <!-- Dark mode toggle — always visible -->
-        <button
-          class="dark-mode-toggle"
-          id="darkModeToggle"
-          aria-label="Toggle dark mode"
-          title="Toggle dark mode"
-        >
-          <svg
-            class="icon-moon"
-            width="17"
-            height="17"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="2"
-            stroke-linecap="round"
-            stroke-linejoin="round"
-          >
-            <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />
-          </svg>
-          <svg
-            class="icon-sun"
-            width="17"
-            height="17"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="2"
-            stroke-linecap="round"
-            stroke-linejoin="round"
-          >
-            <circle cx="12" cy="12" r="5" />
-            <line x1="12" y1="1" x2="12" y2="3" />
-            <line x1="12" y1="21" x2="12" y2="23" />
-            <line x1="4.22" y1="4.22" x2="5.64" y2="5.64" />
-            <line x1="18.36" y1="18.36" x2="19.78" y2="19.78" />
-            <line x1="1" y1="12" x2="3" y2="12" />
-            <line x1="21" y1="12" x2="23" y2="12" />
-            <line x1="4.22" y1="19.78" x2="5.64" y2="18.36" />
-            <line x1="18.36" y1="5.64" x2="19.78" y2="4.22" />
-          </svg>
+        <button type="button" class="icon-btn nav-toggle-btn" id="mobile-nav-toggle" aria-label="Toggle navigation menu">
+          {{ icon('menu', 'icon icon-sm') }}
         </button>
       </div>
-    </nav>
-
-    <!-- ALERTS -->
-    {% with messages = get_flashed_messages(with_categories=true) %} {% if
-    messages %} {% for category, message in messages %}
-    <div
-      class="alert alert-{{ category if category != 'message' else 'success' }}"
-    >
-      {{ message }}
     </div>
-    {% endfor %} {% endif %} {% endwith %}
+  </header>
 
-    <!-- CONTENT -->
-    <main class="content">
-      <div class="container">{% block content %}{% endblock %}</div>
-    </main>
+  <main id="main-content">
+    {% block content %}{% endblock %}
+  </main>
 
-    <!-- FOOTER -->
-    <footer class="footer">
-      <p>
-        &copy; 2026 CareerAssist. Your career guidance platform. All rights
-        reserved.
-      </p>
-    </footer>
+  <footer class="site-footer">
+    <div class="container">
+      <div class="footer-grid">
+        <div class="footer-col">
+          <a class="brand" href="{{ url_for('home') }}">
+            <span class="brand-mark" aria-hidden="true">CA</span>
+            <span>Career Assistant</span>
+          </a>
+          <p style="margin-top:12px;font-size:0.9rem;max-width:290px;">
+            Practical career diagnostics, ATS resume verification, and focused skill roadmaps. Built for steady, verifiable progress.
+          </p>
+        </div>
+        <div class="footer-col">
+          <h4>Product</h4>
+          <ul>
+            <li><a href="{{ url_for('how_it_works') }}">How it works</a></li>
+            <li><a href="{{ url_for('home') }}#ats-checker">Free ATS checker</a></li>
+            <li><a href="{{ url_for('home') }}#role-explorer">Role benchmarks</a></li>
+            <li><a href="{{ url_for('pricing') }}">Pricing & tiers</a></li>
+          </ul>
+        </div>
+        <div class="footer-col">
+          <h4>Workspace</h4>
+          <ul>
+            <li><a href="{{ url_for('career_ai.dashboard') }}">Career dashboard</a></li>
+            <li><a href="{{ url_for('career_ai.resume_lab') }}">Resume Lab</a></li>
+            <li><a href="{{ url_for('resume_builder.builder') }}">Resume Builder</a></li>
+            <li><a href="{{ url_for('guidance.guidance_home') }}">Guidance hub</a></li>
+          </ul>
+        </div>
+        <div class="footer-col">
+          <h4>Company & Legal</h4>
+          <ul>
+            <li><a href="{{ url_for('contact') }}">Contact support</a></li>
+            <li><a href="{{ url_for('privacy') }}">Privacy & GDPR</a></li>
+            <li><a href="{{ url_for('terms') }}">Terms of service</a></li>
+            <li><a href="{{ url_for('admin.login') }}">Admin console</a></li>
+          </ul>
+        </div>
+      </div>
+      <div class="footer-bottom">
+        <span>&copy; 2026 Career Assistant. All rights reserved.</span>
+        <span>No dark patterns. Export or delete your data anytime from account settings.</span>
+      </div>
+    </div>
+  </footer>
 
-    <script>
-      /* ── User menu ── */
-      function toggleUserMenu() {
-        const dropdown = document.getElementById("userDropdown");
-        dropdown.classList.toggle("show");
-        document.addEventListener("click", function handler(event) {
-          if (!event.target.closest(".navbar-user-menu")) {
-            dropdown.classList.remove("show");
-            document.removeEventListener("click", handler);
-          }
-        });
-      }
-
-      /* ── Dark mode toggle ── */
-      (function () {
-        const btn = document.getElementById("darkModeToggle");
-        if (!btn) return;
-
-        function applyTheme(theme) {
-          document.documentElement.setAttribute("data-theme", theme);
-          localStorage.setItem("careerassist-theme", theme);
-        }
-
-        btn.addEventListener("click", function () {
-          const current = document.documentElement.getAttribute("data-theme");
-          applyTheme(current === "dark" ? "light" : "dark");
-        });
-      })();
-    </script>
-
-    {% block extra_js %}{% endblock %}
-  </body>
+  <div id="toast-stack" class="toast-stack" aria-live="polite"></div>
+  <script src="{{ url_for('static', filename='js/app.js') }}"></script>
+  {% block scripts %}{% endblock %}
+</body>
 </html>
