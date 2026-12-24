@@ -5,101 +5,98 @@
 {% block topbar_title %}Dashboard{% endblock %}
 
 {% block content %}
-<!-- Deep Navy Welcome Spotlight Banner -->
-<div class="spotlight-banner" style="margin-bottom:22px;">
-  <div style="display:flex;align-items:center;justify-content:space-between;gap:18px;flex-wrap:wrap;">
-    <div>
-      <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
-        <span class="badge badge-navy badge-dot">Target: {{ target_role }}</span>
-        <span class="badge badge-navy-pill">{{ phase_label }}</span>
-        <span class="badge badge-amber-pill tabular">{{ icon('flame', 'icon icon-sm') }} {{ stats.current_streak }}-day streak</span>
-        <span class="badge badge-navy-pill tabular">{{ icon('zap', 'icon icon-sm') }} {{ stats.total_xp }} XP</span>
-      </div>
-      <h1 style="font-size:1.75rem;margin-bottom:6px;">Welcome back, {{ user_name.split(' ')[0] }}</h1>
-      <p style="margin:0;max-width:560px;font-size:0.94rem;">Track your ATS score, knock out roadmap milestones, and close the skill gaps that move the needle for {{ target_role }}.</p>
+<!-- Dense Workspace Greeting Header (no marketing hero) -->
+<div class="page-header">
+  <div>
+    <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px;">
+      <span class="badge badge-accent">{{ icon('target', 'icon icon-sm') }} Target: {{ target_role }}</span>
+      <span class="badge badge-navy">{{ phase_label }}</span>
+      <span class="badge badge-warning tabular">{{ icon('flame', 'icon icon-sm') }} {{ stats.current_streak }}-day streak</span>
+      <span class="badge badge-success tabular">{{ icon('zap', 'icon icon-sm') }} {{ stats.total_xp }} XP</span>
     </div>
-    <div style="display:flex;gap:10px;flex-wrap:wrap;">
-      <button type="button" class="btn btn-primary btn-sm" data-open-advisor>{{ icon('message', 'icon icon-sm') }} Ask Career Advisor</button>
-      <a href="{{ url_for('career_ai.resume_lab') }}" class="btn btn-dark-outline btn-sm">{{ icon('file-text', 'icon icon-sm') }} Run Resume Check</a>
-    </div>
+    <h1>Welcome back, {{ user_name.split(' ')[0] }}</h1>
+    <p>Track your ATS score, knock out roadmap milestones, and close priority skill gaps for {{ target_role }}.</p>
+  </div>
+  <div class="page-actions">
+    <button type="button" class="btn btn-primary btn-sm" data-open-advisor>{{ icon('message', 'icon icon-sm') }} Ask Career Advisor</button>
+    <a href="{{ url_for('career_ai.resume_lab') }}" class="btn btn-secondary btn-sm">{{ icon('file-text', 'icon icon-sm') }} Run Resume Check</a>
   </div>
 </div>
 
 {% if not profile['profile']['completed'] %}
-  <div class="card card-interactive" style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:14px;margin-bottom:22px;border-color:var(--accent-border);background:linear-gradient(135deg, var(--accent-soft) 0%, var(--violet-soft) 100%);">
-    <div style="display:flex;align-items:center;gap:14px;">
-      <span class="icon-tile icon-tile-blue">{{ icon('target', 'icon icon-lg') }}</span>
-      <div>
-        <strong style="font-family:var(--font-display);font-size:1rem;color:var(--ink);">Complete your career profile to unlock tailored roadmaps</strong>
-        <div style="font-size:0.88rem;color:var(--ink-secondary);">Add your skills, interests, and weekly commitment so every tool aligns with your goals.</div>
-      </div>
+  <div class="alert alert-info" style="align-items:center;justify-content:space-between;flex-wrap:wrap;">
+    <div style="display:flex;align-items:center;gap:10px;">
+      {{ icon('target', 'icon icon-sm') }}
+      <span><strong>Complete your career profile</strong> to unlock tailored roadmaps and skill benchmarks.</span>
     </div>
     <a href="{{ url_for('career_ai.onboarding') }}" class="btn btn-primary btn-sm">Set up profile (2 min) {{ icon('arrow-right', 'icon icon-sm') }}</a>
   </div>
 {% endif %}
 
-<!-- Key Color-Coded Metrics -->
+<!-- Row of 4 Stat Cards -->
 {% set r_clamped = [readiness, 100]|min %}
 {% set r_circ = 238.76 %}
 {% set r_offset = r_circ - (r_clamped / 100.0) * r_circ %}
 <div class="stat-grid">
-  <div class="stat-card accent-blue">
+  <div class="stat-card">
     <div class="stat-top">
       <div class="stat-label">Career Readiness</div>
-      <span class="icon-tile icon-tile-blue" style="width:36px;height:36px;border-radius:10px;">{{ icon('target', 'icon icon-sm') }}</span>
+      <span class="icon-tile icon-tile-blue" style="width:36px;height:36px;">{{ icon('target', 'icon icon-sm') }}</span>
     </div>
     <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;">
       <div>
-        <div class="stat-value tabular">{{ readiness }}%</div>
+        <div class="stat-value">{{ readiness }}%</div>
         <div class="stat-meta">Target benchmark fit</div>
       </div>
-      <div class="score-ring-wrap" style="width:64px;height:64px;">
-        <svg class="score-ring-svg" style="width:64px;height:64px;" viewBox="0 0 92 92">
+      <div class="score-ring-wrap" style="width:60px;height:60px;">
+        <svg class="score-ring-svg" style="width:60px;height:60px;" viewBox="0 0 92 92" aria-hidden="true">
           <circle class="score-ring-track" cx="46" cy="46" r="38"></circle>
-          <circle class="score-ring-fill" cx="46" cy="46" r="38" stroke="#2563EB" stroke-dasharray="{{ r_circ }}" stroke-offset="{{ r_offset }}"></circle>
+          <circle class="score-ring-fill" cx="46" cy="46" r="38" stroke-dasharray="{{ r_circ }}" stroke-dashoffset="{{ r_offset }}"></circle>
         </svg>
       </div>
     </div>
   </div>
 
-  <div class="stat-card accent-emerald">
+  <div class="stat-card">
     <div class="stat-top">
       <div class="stat-label">Latest ATS Score</div>
-      <span class="icon-tile icon-tile-emerald" style="width:36px;height:36px;border-radius:10px;">{{ icon('file-text', 'icon icon-sm') }}</span>
+      <span class="icon-tile icon-tile-emerald" style="width:36px;height:36px;">{{ icon('file-text', 'icon icon-sm') }}</span>
     </div>
-    <div class="stat-value tabular" style="color:var(--emerald);">{{ resume_data.ats_score }}<span style="font-size:0.95rem;font-weight:700;color:var(--ink-muted);">/100</span></div>
+    <div class="stat-value">{{ resume_data.ats_score }}<span style="font-size:1rem;font-weight:600;color:var(--ink-muted);">/100</span></div>
     <div class="stat-meta">
       {% if resume_data.ats_score > 0 %}
-        <a href="{{ url_for('career_ai.resume_lab') }}" style="font-weight:700;">Review breakdown &rarr;</a>
+        <a href="{{ url_for('career_ai.resume_lab') }}">Review breakdown &rarr;</a>
       {% else %}
-        <a href="{{ url_for('career_ai.resume_lab') }}" style="font-weight:700;">Analyze a resume now &rarr;</a>
+        <a href="{{ url_for('career_ai.resume_lab') }}">Analyze a resume now &rarr;</a>
       {% endif %}
     </div>
   </div>
 
-  <div class="stat-card accent-amber">
+  <div class="stat-card">
     <div class="stat-top">
       <div class="stat-label">Completed Tasks</div>
-      <span class="icon-tile icon-tile-amber" style="width:36px;height:36px;border-radius:10px;">{{ icon('flame', 'icon icon-sm') }}</span>
+      <span class="icon-tile icon-tile-amber" style="width:36px;height:36px;">{{ icon('flame', 'icon icon-sm') }}</span>
     </div>
-    <div class="stat-value tabular">{{ stats.tasks_completed }}</div>
-    <div class="stat-meta"><span class="badge badge-warning tabular" style="padding:2px 8px;font-size:0.74rem;">{{ stats.total_xp }} XP</span> &middot; <span class="tabular">{{ stats.current_streak }}</span>-day streak</div>
+    <div class="stat-value">{{ stats.tasks_completed }}</div>
+    <div class="stat-meta"><span class="tabular">{{ stats.total_xp }} XP</span> &middot; <span class="tabular">{{ stats.current_streak }}</span>-day streak</div>
   </div>
 
-  <div class="stat-card accent-violet">
+  <div class="stat-card">
     <div class="stat-top">
       <div class="stat-label">Portfolio &amp; Drafts</div>
-      <span class="icon-tile icon-tile-violet" style="width:36px;height:36px;border-radius:10px;">{{ icon('folder', 'icon icon-sm') }}</span>
+      <span class="icon-tile icon-tile-cyan" style="width:36px;height:36px;">{{ icon('folder', 'icon icon-sm') }}</span>
     </div>
-    <div class="stat-value tabular">{{ completed_projects_count }} <span style="font-size:0.95rem;font-weight:700;color:var(--ink-muted);">proj</span></div>
+    <div class="stat-value">{{ completed_projects_count }} <span style="font-size:1rem;font-weight:600;color:var(--ink-muted);">proj</span></div>
     <div class="stat-meta"><span class="tabular">{{ drafts_count }}</span> saved resume draft{{ '' if drafts_count == 1 else 's' }}</div>
   </div>
 </div>
 
+<!-- Two Columns: Roadmap Milestones & Pending Actions (Left) | Shortcuts, Skill Gaps, Skills & Activity (Right) -->
 <div class="grid-sidebar-right">
-  <div style="display:flex;flex-direction:column;gap:22px;">
-    <!-- Active Roadmap Next Steps -->
-    <div class="card card-accent-blue">
+  <!-- Left Column -->
+  <div style="display:flex;flex-direction:column;gap:var(--space-6);">
+    <!-- Active Roadmap Milestones -->
+    <div class="card">
       <div class="card-header">
         <div style="display:flex;align-items:center;gap:12px;">
           <span class="icon-tile icon-tile-blue">{{ icon('map', 'icon icon-sm') }}</span>
@@ -125,14 +122,15 @@
         </ul>
       {% else %}
         <div class="empty-state">
-          <p style="margin-bottom:14px;">Set up your skills to generate your personalized roadmap.</p>
+          <div class="empty-state-icon">{{ icon('map', 'icon icon-lg') }}</div>
+          <p>Set up your skills to generate your personalized roadmap milestones.</p>
           <a href="{{ url_for('career_ai.onboarding') }}" class="btn btn-primary btn-sm">Complete profile</a>
         </div>
       {% endif %}
     </div>
 
-    <!-- Today's Action Items -->
-    <div class="card card-accent-emerald">
+    <!-- Pending Actions -->
+    <div class="card">
       <div class="card-header">
         <div style="display:flex;align-items:center;gap:12px;">
           <span class="icon-tile icon-tile-emerald">{{ icon('check-square', 'icon icon-sm') }}</span>
@@ -157,51 +155,55 @@
           {% endfor %}
         </ul>
       {% else %}
-        <div class="panel-muted" style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;">
-          <p style="font-size:0.9rem;margin:0;">All current actions are complete or ready to generate for this week.</p>
-          <a href="{{ url_for('guidance.actions') }}" class="btn btn-emerald btn-sm">Open Action Plan</a>
+        <div class="empty-state">
+          <div class="empty-state-icon">{{ icon('check-circle', 'icon icon-lg') }}</div>
+          <p>All current actions are complete or ready to generate for this week.</p>
+          <a href="{{ url_for('guidance.actions') }}" class="btn btn-primary btn-sm">Open Action Plan</a>
         </div>
       {% endif %}
     </div>
+  </div>
 
-    <!-- Quick Workspace Launchpad -->
-    <div>
-      <h3 style="margin-bottom:12px;font-size:1.05rem;">Quick Launchpad</h3>
-      <div class="grid-3">
-        <a href="{{ url_for('resume_builder.builder') }}" class="launch-card violet">
-          <span class="icon-tile icon-tile-violet">{{ icon('edit', 'icon icon-lg') }}</span>
-          <div>
-            <h3 style="font-size:1rem;color:var(--ink);margin-bottom:4px;">Resume Builder</h3>
-            <p style="font-size:0.84rem;margin:0;">Edit structured sections with live ATS validation and real PDF export.</p>
+  <!-- Right Column -->
+  <div style="display:flex;flex-direction:column;gap:var(--space-4);">
+    <!-- Shortcuts -->
+    <div class="card">
+      <div class="card-header">
+        <h2 class="card-title" style="font-size:1rem;">Shortcuts</h2>
+      </div>
+      <div class="shortcut-list">
+        <a href="{{ url_for('resume_builder.builder') }}" class="shortcut-item">
+          <span class="icon-tile icon-tile-blue" style="width:34px;height:34px;">{{ icon('edit', 'icon icon-sm') }}</span>
+          <div style="min-width:0;">
+            <div style="font-weight:600;font-size:0.9rem;">Resume Builder</div>
+            <div style="font-size:0.8rem;color:var(--ink-muted);">Live preview &amp; PDF export</div>
           </div>
         </a>
-        <a href="{{ url_for('career_ai.projects') }}" class="launch-card blue">
-          <span class="icon-tile icon-tile-blue">{{ icon('folder', 'icon icon-lg') }}</span>
-          <div>
-            <h3 style="font-size:1rem;color:var(--ink);margin-bottom:4px;">Portfolio Projects</h3>
-            <p style="font-size:0.84rem;margin:0;">Ship role-aligned proof projects with step-by-step checklists.</p>
+        <a href="{{ url_for('career_ai.projects') }}" class="shortcut-item">
+          <span class="icon-tile icon-tile-emerald" style="width:34px;height:34px;">{{ icon('folder', 'icon icon-sm') }}</span>
+          <div style="min-width:0;">
+            <div style="font-weight:600;font-size:0.9rem;">Portfolio Projects</div>
+            <div style="font-size:0.8rem;color:var(--ink-muted);">Role-aligned proof blueprints</div>
           </div>
         </a>
-        <a href="{{ url_for('features.application_readiness') }}" class="launch-card emerald">
-          <span class="icon-tile icon-tile-emerald">{{ icon('briefcase', 'icon icon-lg') }}</span>
-          <div>
-            <h3 style="font-size:1rem;color:var(--ink);margin-bottom:4px;">Job Match Checker</h3>
-            <p style="font-size:0.84rem;margin:0;">Paste any job description to measure alignment before applying.</p>
+        <a href="{{ url_for('features.application_readiness') }}" class="shortcut-item">
+          <span class="icon-tile icon-tile-cyan" style="width:34px;height:34px;">{{ icon('briefcase', 'icon icon-sm') }}</span>
+          <div style="min-width:0;">
+            <div style="font-weight:600;font-size:0.9rem;">Job Match Checker</div>
+            <div style="font-size:0.8rem;color:var(--ink-muted);">Verify job description alignment</div>
           </div>
         </a>
       </div>
     </div>
-  </div>
 
-  <!-- Right Rail -->
-  <div style="display:flex;flex-direction:column;gap:18px;">
-    <div class="card card-accent-rose">
+    <!-- Priority Skill Gaps -->
+    <div class="card">
       <div class="card-header">
         <div style="display:flex;align-items:center;gap:10px;">
-          <span class="icon-tile icon-tile-rose" style="width:32px;height:32px;border-radius:8px;">{{ icon('target', 'icon icon-sm') }}</span>
-          <h2 class="card-title" style="font-size:0.98rem;">Priority Skill Gaps</h2>
+          <span class="icon-tile icon-tile-amber" style="width:32px;height:32px;">{{ icon('target', 'icon icon-sm') }}</span>
+          <h2 class="card-title" style="font-size:1rem;">Priority Skill Gaps</h2>
         </div>
-        <a href="{{ url_for('features.skill_gap') }}" style="font-size:0.84rem;font-weight:700;">Details</a>
+        <a href="{{ url_for('features.skill_gap') }}" style="font-size:0.84rem;font-weight:600;">Details</a>
       </div>
       {% if top_gaps %}
         <div class="tag-list">
@@ -209,20 +211,21 @@
             <span class="tag tag-missing">{{ g }}</span>
           {% endfor %}
         </div>
-        <p style="font-size:0.85rem;margin-top:12px;">Prioritize these skills in your <a href="{{ url_for('guidance.learning_path') }}" style="font-weight:700;">Learning Path</a>.</p>
+        <p style="font-size:0.85rem;margin:12px 0 0;">Prioritize these skills in your <a href="{{ url_for('guidance.learning_path') }}" style="font-weight:600;">Learning Path</a>.</p>
       {% else %}
         <p style="font-size:0.88rem;margin-bottom:12px;">Run a gap analysis against your target role to surface missing skills.</p>
         <a href="{{ url_for('features.skill_gap') }}" class="btn btn-secondary btn-sm btn-block">Analyze skill gaps</a>
       {% endif %}
     </div>
 
-    <div class="card card-accent-blue">
+    <!-- Profile Skills -->
+    <div class="card">
       <div class="card-header">
         <div style="display:flex;align-items:center;gap:10px;">
-          <span class="icon-tile icon-tile-blue" style="width:32px;height:32px;border-radius:8px;">{{ icon('code', 'icon icon-sm') }}</span>
-          <h2 class="card-title" style="font-size:0.98rem;">Profile Skills</h2>
+          <span class="icon-tile icon-tile-blue" style="width:32px;height:32px;">{{ icon('code', 'icon icon-sm') }}</span>
+          <h2 class="card-title" style="font-size:1rem;">Profile Skills</h2>
         </div>
-        <a href="{{ url_for('career_ai.onboarding') }}" style="font-size:0.84rem;font-weight:700;">Edit</a>
+        <a href="{{ url_for('career_ai.onboarding') }}" style="font-size:0.84rem;font-weight:600;">Edit</a>
       </div>
       {% if profile['profile']['skills'] %}
         <div class="tag-list">
@@ -231,32 +234,33 @@
           {% endfor %}
         </div>
       {% else %}
-        <p style="font-size:0.88rem;margin:0;">No skills added yet. <a href="{{ url_for('career_ai.onboarding') }}" style="font-weight:700;">Add your skills</a>.</p>
+        <p style="font-size:0.88rem;margin:0;">No skills added yet. <a href="{{ url_for('career_ai.onboarding') }}" style="font-weight:600;">Add your skills</a>.</p>
       {% endif %}
     </div>
 
-    <div class="card card-accent-amber">
+    <!-- Recent Activity -->
+    <div class="card">
       <div class="card-header">
         <div style="display:flex;align-items:center;gap:10px;">
-          <span class="icon-tile icon-tile-amber" style="width:32px;height:32px;border-radius:8px;">{{ icon('clock', 'icon icon-sm') }}</span>
-          <h2 class="card-title" style="font-size:0.98rem;">Recent Activity</h2>
+          <span class="icon-tile icon-tile-emerald" style="width:32px;height:32px;">{{ icon('clock', 'icon icon-sm') }}</span>
+          <h2 class="card-title" style="font-size:1rem;">Recent Activity</h2>
         </div>
-        <a href="{{ url_for('career_ai.insights') }}" style="font-size:0.84rem;font-weight:700;">All insights</a>
+        <a href="{{ url_for('career_ai.insights') }}" style="font-size:0.84rem;font-weight:600;">All insights</a>
       </div>
       {% if recent_activities %}
-        <div style="display:flex;flex-direction:column;gap:10px;font-size:0.86rem;">
+        <div style="display:flex;flex-direction:column;gap:8px;font-size:0.86rem;">
           {% for act in recent_activities %}
-            <div style="padding:10px 12px;border-radius:10px;background:var(--surface-hover);border:1px solid var(--border);">
-              <div style="color:var(--ink);font-weight:600;">{{ act.description }}</div>
-              <div style="color:var(--ink-muted);font-size:0.78rem;margin-top:3px;display:flex;align-items:center;justify-content:space-between;">
+            <div style="padding:10px 12px;border-radius:var(--radius-sm);background:var(--bg);border:1px solid var(--border);">
+              <div style="color:var(--ink);font-weight:500;">{{ act.description }}</div>
+              <div style="color:var(--ink-muted);font-size:0.78rem;margin-top:4px;display:flex;align-items:center;justify-content:space-between;">
                 <span class="tabular">{{ act.created_at[:16].replace('T', ' ') }}</span>
-                <span class="badge badge-success tabular" style="padding:1px 7px;font-size:0.72rem;">+{{ act.xp_earned }} XP</span>
+                <span class="badge badge-success tabular" style="padding:2px 8px;font-size:0.72rem;">+{{ act.xp_earned }} XP</span>
               </div>
             </div>
           {% endfor %}
         </div>
       {% else %}
-        <p style="font-size:0.86rem;margin:0;">Complete a roadmap step, upload a resume, or log a check-in to start your activity history.</p>
+        <p style="font-size:0.86rem;margin:0;">Complete a roadmap step, analyze a resume, or log a check-in to start your activity history.</p>
       {% endif %}
     </div>
   </div>
@@ -266,7 +270,7 @@
 {% block scripts %}
 <script>
 (function() {
-  document.querySelectorAll('#dash-roadmap-list .checklist-toggle').forEach(btn => {
+  document.querySelectorAll('#dash-roadmap-list .checklist-toggle').forEach(function(btn) {
     btn.addEventListener('click', async function() {
       const li = this.closest('.checklist-item');
       const res = await CA.apiJson('/api/roadmap-step/toggle', {
@@ -282,7 +286,7 @@
     });
   });
 
-  document.querySelectorAll('#dash-actions-list .checklist-toggle').forEach(btn => {
+  document.querySelectorAll('#dash-actions-list .checklist-toggle').forEach(function(btn) {
     btn.addEventListener('click', async function() {
       const li = this.closest('.checklist-item');
       const aid = li.getAttribute('data-action-id');

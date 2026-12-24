@@ -4,136 +4,102 @@
 {% block title %}Career Assistant — Measure your readiness, fix your resume, close real skill gaps{% endblock %}
 
 {% block content %}
-<section class="hero">
+<!-- Centred Hero on a Soft Indigo-to-Teal Gradient + Raised ATS Checker Card -->
+<section class="hero-gradient">
   <div class="container">
-    <div class="hero-grid">
-      <div>
-        <div class="eyebrow">{{ icon('zap', 'icon icon-sm') }} Structured career readiness platform</div>
-        <h1>Know what is <span class="text-gradient">blocking your next role</span> — and what to fix this week.</h1>
-        <p class="hero-lead">
-          Career Assistant audits your resume against ATS parsing rules, maps your current skills to real hiring benchmarks, and turns vague career goals into a concrete weekly plan.
-        </p>
-        <div class="hero-cta">
-          {% if current_user %}
-            <a href="{{ url_for('career_ai.dashboard') }}" class="btn btn-primary btn-lg">
-              Open your workspace {{ icon('arrow-right', 'icon icon-sm') }}
-            </a>
-            <a href="{{ url_for('career_ai.resume_lab') }}" class="btn btn-secondary btn-lg">
-              {{ icon('file-text', 'icon icon-sm') }} Run Resume Check
-            </a>
-          {% else %}
-            <a href="{{ url_for('auth.register') }}" class="btn btn-primary btn-lg">
-              Start your free diagnostic {{ icon('arrow-right', 'icon icon-sm') }}
-            </a>
-            <a href="{{ url_for('how_it_works') }}" class="btn btn-secondary btn-lg">
-              See how it works
-            </a>
-          {% endif %}
-        </div>
-        <div class="hero-meta">
-          <span class="hero-meta-item">
-            <span style="color:var(--accent);">{{ icon('code', 'icon icon-sm') }}</span>
-            <strong>6 core tracks</strong>
-          </span>
-          <span class="hero-meta-item">
-            <span style="color:var(--emerald);">{{ icon('file-text', 'icon icon-sm') }}</span>
-            <strong>Live ATS scoring</strong>
-          </span>
-          <span class="hero-meta-item">
-            <span style="color:var(--violet);">{{ icon('shield', 'icon icon-sm') }}</span>
-            <strong>Zero lock-in &amp; GDPR export</strong>
-          </span>
-        </div>
+    <div class="hero-centered">
+      <div class="eyebrow">{{ icon('zap', 'icon icon-sm') }} Structured career readiness platform</div>
+      <h1>Know what is blocking your next role — and what to fix this week.</h1>
+      <p class="hero-lead">
+        Career Assistant audits your resume against ATS parsing rules, maps your current skills to real hiring benchmarks, and turns vague career goals into a concrete weekly plan.
+      </p>
+      <div class="hero-cta">
+        {% if current_user %}
+          <a href="{{ url_for('career_ai.dashboard') }}" class="btn btn-primary btn-lg">
+            Open your workspace {{ icon('arrow-right', 'icon icon-sm') }}
+          </a>
+          <a href="{{ url_for('career_ai.resume_lab') }}" class="btn btn-secondary btn-lg">
+            {{ icon('file-text', 'icon icon-sm') }} Run Resume Check
+          </a>
+        {% else %}
+          <a href="{{ url_for('auth.register') }}" class="btn btn-primary btn-lg">
+            Start your free diagnostic {{ icon('arrow-right', 'icon icon-sm') }}
+          </a>
+          <a href="{{ url_for('how_it_works') }}" class="btn btn-secondary btn-lg">
+            See how it works
+          </a>
+        {% endif %}
       </div>
+      <div class="hero-meta">
+        <span class="hero-meta-item">
+          <span style="color:var(--accent);">{{ icon('code', 'icon icon-sm') }}</span>
+          <strong>6 core tracks</strong>
+        </span>
+        <span class="hero-meta-item">
+          <span style="color:var(--emerald-dark);">{{ icon('file-text', 'icon icon-sm') }}</span>
+          <strong>Live ATS scoring</strong>
+        </span>
+        <span class="hero-meta-item">
+          <span style="color:var(--accent-2);">{{ icon('shield', 'icon icon-sm') }}</span>
+          <strong>Zero lock-in &amp; GDPR export</strong>
+        </span>
+      </div>
+    </div>
 
-      <!-- Live Interactive ATS & Keyword Studio (No Login Required) -->
-      <div class="studio-card" id="ats-checker">
-        <div class="studio-header">
+    <!-- Live Interactive ATS Checker in a Large Raised Card (#ats-checker) -->
+    <div class="ats-raised-card" id="ats-checker">
+      <div class="ats-raised-head">
+        <div style="display:flex;align-items:center;gap:14px;">
+          <span class="icon-tile icon-tile-blue">{{ icon('activity', 'icon icon-lg') }}</span>
           <div>
-            <h2>Instant ATS &amp; Keyword Check</h2>
+            <h2 style="font-size:1.2rem;margin:0;">Instant ATS &amp; Keyword Check</h2>
             <div class="card-sub">Paste your resume to get a live score and exact missing skills.</div>
           </div>
-          <span class="badge badge-navy badge-dot">Live</span>
         </div>
+        <span class="badge badge-accent badge-dot">Live Check</span>
+      </div>
 
-        <div class="studio-body">
-          <form id="hero-ats-form">
-            <div class="form-row" style="margin-bottom:12px;">
-              <div class="form-group" style="margin-bottom:0;">
-                <label class="form-label" for="hero-target-role">Target role</label>
-                <select id="hero-target-role" name="target_role" class="form-select">
-                  <option value="Backend Engineer">Backend Engineer</option>
-                  <option value="Frontend Engineer">Frontend Engineer</option>
-                  <option value="Full-Stack Engineer">Full-Stack Engineer</option>
-                  <option value="Data Scientist">Data Scientist</option>
-                  <option value="Data Engineer">Data Engineer</option>
-                  <option value="Product Designer">Product Designer</option>
-                  <option value="Product Manager">Product Manager</option>
-                </select>
-              </div>
-              <div class="form-group" style="margin-bottom:0;display:flex;align-items:flex-end;">
-                <button type="button" id="load-sample-btn" class="btn btn-secondary btn-block btn-sm" style="height:42px;">
-                  {{ icon('sparkles', 'icon icon-sm') }} Insert sample resume
-                </button>
-              </div>
+      <div class="ats-raised-body">
+        <form id="hero-ats-form">
+          <div class="form-row" style="margin-bottom:14px;">
+            <div class="form-group" style="margin-bottom:0;">
+              <label class="form-label" for="hero-target-role">Target role</label>
+              <select id="hero-target-role" name="target_role" class="form-select">
+                <option value="Backend Engineer">Backend Engineer</option>
+                <option value="Frontend Engineer">Frontend Engineer</option>
+                <option value="Full-Stack Engineer">Full-Stack Engineer</option>
+                <option value="Data Scientist">Data Scientist</option>
+                <option value="Data Engineer">Data Engineer</option>
+                <option value="Product Designer">Product Designer</option>
+                <option value="Product Manager">Product Manager</option>
+              </select>
             </div>
-
-            <div class="form-group">
-              <label class="form-label" for="hero-resume-text">Resume text</label>
-              <textarea id="hero-resume-text" name="resume_text" class="form-textarea" style="min-height:126px;" placeholder="Paste your resume summary, experience, projects, skills, and education here..."></textarea>
-              <div class="form-hint">Analyzed immediately in memory — nothing is stored unless you sign in.</div>
+            <div class="form-group" style="margin-bottom:0;display:flex;align-items:flex-end;">
+              <button type="button" id="load-sample-btn" class="btn btn-secondary btn-block" style="height:44px;">
+                {{ icon('sparkles', 'icon icon-sm') }} Insert sample resume
+              </button>
             </div>
+          </div>
 
-            <button type="submit" id="hero-ats-submit" class="btn btn-primary btn-block">
-              {{ icon('activity', 'icon icon-sm') }} Check ATS score &amp; missing keywords
-            </button>
-          </form>
+          <div class="form-group">
+            <label class="form-label" for="hero-resume-text">Resume text</label>
+            <textarea id="hero-resume-text" name="resume_text" class="form-textarea" style="min-height:132px;" placeholder="Paste your resume summary, experience, projects, skills, and education here..."></textarea>
+            <div class="form-hint">Analyzed immediately in memory — nothing is stored unless you sign in.</div>
+          </div>
 
-          <div id="hero-ats-result" style="display:none;margin-top:18px;padding-top:18px;border-top:1px solid var(--border);"></div>
-        </div>
+          <button type="submit" id="hero-ats-submit" class="btn btn-primary btn-lg">
+            {{ icon('activity', 'icon icon-sm') }} Check ATS score &amp; missing keywords
+          </button>
+        </form>
+
+        <div id="hero-ats-result" class="ats-score-panel" style="display:none;" aria-live="polite"></div>
       </div>
     </div>
   </div>
 </section>
 
-<!-- High-Contrast Highlight Metric Strip -->
-<section style="padding:0 0 44px;">
-  <div class="container">
-    <div class="metric-strip">
-      <div class="metric-strip-item">
-        <span class="icon-tile" style="background:rgba(59,130,246,0.22);color:#93C5FD;border:1px solid rgba(147,197,253,0.3);">{{ icon('activity', 'icon icon-lg') }}</span>
-        <div>
-          <div class="label">Resume Lab</div>
-          <div class="val">4-Signal ATS Engine</div>
-        </div>
-      </div>
-      <div class="metric-strip-item">
-        <span class="icon-tile" style="background:rgba(16,185,129,0.22);color:#6EE7B7;border:1px solid rgba(110,231,183,0.3);">{{ icon('target', 'icon icon-lg') }}</span>
-        <div>
-          <div class="label">Role Benchmarks</div>
-          <div class="val">6 High-Demand Tracks</div>
-        </div>
-      </div>
-      <div class="metric-strip-item">
-        <span class="icon-tile" style="background:rgba(245,158,11,0.22);color:#FCD34D;border:1px solid rgba(252,211,77,0.3);">{{ icon('map', 'icon icon-lg') }}</span>
-        <div>
-          <div class="label">Execution Plan</div>
-          <div class="val">30/60/90-Day Roadmaps</div>
-        </div>
-      </div>
-      <div class="metric-strip-item">
-        <span class="icon-tile" style="background:rgba(139,92,246,0.22);color:#C4B5FD;border:1px solid rgba(196,181,253,0.3);">{{ icon('download', 'icon icon-lg') }}</span>
-        <div>
-          <div class="label">Output</div>
-          <div class="val">Clean PDF &amp; TXT Export</div>
-        </div>
-      </div>
-    </div>
-  </div>
-</section>
-
-<!-- Role Benchmark Explorer -->
-<section class="section section-border" id="role-explorer">
+<!-- Role Explorer with Pill Tabs and Two-Column Detail Card (#role-explorer) -->
+<section class="section" id="role-explorer">
   <div class="container">
     <div class="section-header">
       <div class="eyebrow">{{ icon('target', 'icon icon-sm') }} Role benchmarks</div>
@@ -141,26 +107,28 @@
       <p>Select a career track below to review expected core skills, compensation bands, and a concrete 30/60/90-day milestone outline.</p>
     </div>
 
-    <div class="segment-list" id="role-tabs" role="tablist" aria-label="Career tracks">
-      <button type="button" class="segment-btn active" data-role="Backend Engineer">{{ icon('code', 'icon icon-sm') }} Backend Engineer</button>
-      <button type="button" class="segment-btn" data-role="Frontend Engineer">{{ icon('layers', 'icon icon-sm') }} Frontend Engineer</button>
-      <button type="button" class="segment-btn" data-role="Data Scientist">{{ icon('chart', 'icon icon-sm') }} Data Scientist</button>
-      <button type="button" class="segment-btn" data-role="Data Engineer">{{ icon('sliders', 'icon icon-sm') }} Data Engineer</button>
-      <button type="button" class="segment-btn" data-role="Product Designer">{{ icon('palette', 'icon icon-sm') }} Product Designer</button>
-      <button type="button" class="segment-btn" data-role="Product Manager">{{ icon('briefcase', 'icon icon-sm') }} Product Manager</button>
+    <div style="display:flex;justify-content:center;margin-bottom:var(--space-6);">
+      <div class="segment-list" id="role-tabs" role="tablist" aria-label="Career tracks">
+        <button type="button" class="segment-btn active" role="tab" aria-selected="true" data-role="Backend Engineer">{{ icon('code', 'icon icon-sm') }} Backend Engineer</button>
+        <button type="button" class="segment-btn" role="tab" aria-selected="false" data-role="Frontend Engineer">{{ icon('layers', 'icon icon-sm') }} Frontend Engineer</button>
+        <button type="button" class="segment-btn" role="tab" aria-selected="false" data-role="Data Scientist">{{ icon('chart', 'icon icon-sm') }} Data Scientist</button>
+        <button type="button" class="segment-btn" role="tab" aria-selected="false" data-role="Data Engineer">{{ icon('sliders', 'icon icon-sm') }} Data Engineer</button>
+        <button type="button" class="segment-btn" role="tab" aria-selected="false" data-role="Product Designer">{{ icon('palette', 'icon icon-sm') }} Product Designer</button>
+        <button type="button" class="segment-btn" role="tab" aria-selected="false" data-role="Product Manager">{{ icon('briefcase', 'icon icon-sm') }} Product Manager</button>
+      </div>
     </div>
 
-    <div class="card card-accent-blue" id="role-detail-card" style="margin-top:20px;box-shadow:var(--shadow-md);">
+    <div class="role-detail-card" id="role-detail-card">
       <div class="grid-sidebar-right">
         <div>
-          <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px;">
-            <h3 id="role-name" style="margin:0;font-size:1.35rem;">Backend Engineer</h3>
+          <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px;">
+            <h3 id="role-name" style="margin:0;font-size:1.4rem;">Backend Engineer</h3>
             <span class="badge badge-success badge-dot" id="role-demand">Demand: Very High</span>
             <span class="badge badge-warning tabular" id="role-salary">₹7–22 LPA / $85k–$150k</span>
           </div>
-          <p id="role-desc" style="margin-bottom:18px;font-size:0.96rem;">Loading role details...</p>
+          <p id="role-desc" style="margin-bottom:22px;font-size:0.98rem;">Loading role details...</p>
 
-          <div style="margin-bottom:16px;">
+          <div style="margin-bottom:18px;">
             <div class="form-label">Core skills required</div>
             <div class="tag-list" id="role-core-skills"></div>
           </div>
@@ -170,18 +138,18 @@
           </div>
         </div>
 
-        <div class="panel-muted" style="background:var(--surface-hover);border-color:var(--accent-border);">
-          <div style="display:flex;align-items:center;gap:8px;margin-bottom:12px;">
-            <span class="icon-tile icon-tile-blue" style="width:32px;height:32px;border-radius:8px;">{{ icon('map', 'icon icon-sm') }}</span>
+        <div class="panel-muted" style="background:var(--bg);">
+          <div style="display:flex;align-items:center;gap:10px;margin-bottom:14px;">
+            <span class="icon-tile icon-tile-blue" style="width:34px;height:34px;">{{ icon('map', 'icon icon-sm') }}</span>
             <div class="form-label" style="margin:0;">90-day milestone outline</div>
           </div>
-          <div id="role-milestones" class="milestone-track" style="font-size:0.87rem;"></div>
+          <div id="role-milestones" class="milestone-track" style="font-size:0.88rem;"></div>
           {% if current_user %}
-            <a href="{{ url_for('features.target_role') }}" class="btn btn-primary btn-sm btn-block" style="margin-top:16px;">
+            <a href="{{ url_for('features.target_role') }}" class="btn btn-primary btn-block" style="margin-top:18px;">
               Compare against my skills {{ icon('arrow-right', 'icon icon-sm') }}
             </a>
           {% else %}
-            <a href="{{ url_for('auth.register') }}" class="btn btn-primary btn-sm btn-block" style="margin-top:16px;">
+            <a href="{{ url_for('auth.register') }}" class="btn btn-primary btn-block" style="margin-top:18px;">
               Check my match for this role {{ icon('arrow-right', 'icon icon-sm') }}
             </a>
           {% endif %}
@@ -191,46 +159,37 @@
   </div>
 </section>
 
-<!-- How It Works Summary -->
-<section class="section section-border">
+<!-- Three Numbered Step Cards -->
+<section class="section section-soft section-border">
   <div class="container">
     <div class="section-header">
       <div class="eyebrow">{{ icon('compass', 'icon icon-sm') }} Workflow</div>
       <h2>Three clear steps from guesswork to a weekly execution plan</h2>
     </div>
     <div class="grid-3">
-      <div class="card card-interactive card-accent-blue">
-        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;">
-          <span class="icon-tile icon-tile-blue">{{ icon('activity', 'icon icon-lg') }}</span>
-          <span class="badge badge-accent">Step 1</span>
-        </div>
+      <div class="card card-interactive">
+        <div class="step-number" aria-hidden="true">1</div>
         <h3>Measure where you stand</h3>
         <p>Upload your resume or enter your current skills and experience. Resume Lab scores ATS compatibility and parses verified technical keywords.</p>
-        <a href="{{ url_for('career_ai.resume_lab') }}" style="font-weight:700;font-size:0.9rem;display:inline-flex;align-items:center;gap:6px;">Open Resume Lab {{ icon('arrow-right', 'icon icon-sm') }}</a>
+        <a href="{{ url_for('career_ai.resume_lab') }}" style="font-weight:600;font-size:0.9rem;display:inline-flex;align-items:center;gap:6px;">Open Resume Lab {{ icon('arrow-right', 'icon icon-sm') }}</a>
       </div>
-      <div class="card card-interactive card-accent-emerald">
-        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;">
-          <span class="icon-tile icon-tile-emerald">{{ icon('target', 'icon icon-lg') }}</span>
-          <span class="badge badge-success">Step 2</span>
-        </div>
+      <div class="card card-interactive">
+        <div class="step-number" aria-hidden="true">2</div>
         <h3>Close the right skill gaps</h3>
         <p>Compare your skills against your target role. Your roadmap, learning path, and action plan prioritize the 2–3 gaps with the highest hiring impact.</p>
-        <a href="{{ url_for('how_it_works') }}" style="font-weight:700;font-size:0.9rem;display:inline-flex;align-items:center;gap:6px;">Read the methodology {{ icon('arrow-right', 'icon icon-sm') }}</a>
+        <a href="{{ url_for('how_it_works') }}" style="font-weight:600;font-size:0.9rem;display:inline-flex;align-items:center;gap:6px;">Read the methodology {{ icon('arrow-right', 'icon icon-sm') }}</a>
       </div>
-      <div class="card card-interactive card-accent-violet">
-        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;">
-          <span class="icon-tile icon-tile-violet">{{ icon('file-text', 'icon icon-lg') }}</span>
-          <span class="badge badge-violet">Step 3</span>
-        </div>
+      <div class="card card-interactive">
+        <div class="step-number" aria-hidden="true">3</div>
         <h3>Ship proof &amp; apply cleanly</h3>
         <p>Follow tailored portfolio blueprints, export an ATS-clean PDF resume from the Resume Builder, and verify every job description before applying.</p>
-        <a href="{{ url_for('resume_builder.builder') }}" style="font-weight:700;font-size:0.9rem;display:inline-flex;align-items:center;gap:6px;">Try Resume Builder {{ icon('arrow-right', 'icon icon-sm') }}</a>
+        <a href="{{ url_for('resume_builder.builder') }}" style="font-weight:600;font-size:0.9rem;display:inline-flex;align-items:center;gap:6px;">Try Resume Builder {{ icon('arrow-right', 'icon icon-sm') }}</a>
       </div>
     </div>
   </div>
 </section>
 
-<!-- FAQ -->
+<!-- FAQ Accordion -->
 <section class="section section-border">
   <div class="container">
     <div class="container-narrow" style="padding:0;">
@@ -258,8 +217,8 @@
   </div>
 </section>
 
-<!-- High-Contrast Bottom CTA Band -->
-<section style="padding:0 0 16px;">
+<!-- Closing Call-to-Action Band -->
+<section class="section-sm">
   <div class="container">
     <div class="cta-band">
       <div>
@@ -268,9 +227,9 @@
       </div>
       <div style="display:flex;gap:12px;flex-wrap:wrap;">
         {% if current_user %}
-          <a href="{{ url_for('career_ai.dashboard') }}" class="btn btn-primary btn-lg">Open Dashboard {{ icon('arrow-right', 'icon icon-sm') }}</a>
+          <a href="{{ url_for('career_ai.dashboard') }}" class="btn btn-lg" style="background:#FFFFFF;color:#0F172A;border-color:#FFFFFF;">Open Dashboard {{ icon('arrow-right', 'icon icon-sm') }}</a>
         {% else %}
-          <a href="{{ url_for('auth.register') }}" class="btn btn-primary btn-lg">Start free diagnostic {{ icon('arrow-right', 'icon icon-sm') }}</a>
+          <a href="{{ url_for('auth.register') }}" class="btn btn-lg" style="background:#FFFFFF;color:#0F172A;border-color:#FFFFFF;">Start free diagnostic {{ icon('arrow-right', 'icon icon-sm') }}</a>
           <a href="{{ url_for('pricing') }}" class="btn btn-dark-outline btn-lg">View plans</a>
         {% endif %}
       </div>
@@ -288,11 +247,11 @@
     'Computer Science student focused on backend systems and REST APIs with hands-on experience in Python and SQL.',
     'EXPERIENCE',
     'Software Engineering Intern — FinData Labs (Jun 2025 – Aug 2025)',
-    '- Built 6 REST endpoints in Flask and PostgreSQL serving 4,000 weekly queries with 120ms p95 latency.',
-    '- Automated CSV reconciliation pipeline, reducing manual QA time by 65% each week.',
+    '- Built 6 REST endpoints in Flask and PostgreSQL handling 4,200 daily requests with 120ms average response time.',
+    '- Automated SQL reporting queries reducing manual processing time by 45%.',
     'PROJECTS',
-    'Campus Library Tracker — Python, SQL, Git',
-    '- Designed relational schema and implemented search and reservation workflows with 100% test coverage on core routes.',
+    'Campus Library API — Python, SQL, Git',
+    '- Implemented search and reservation workflows with 100% test coverage on core routes.',
     'EDUCATION',
     'B.Tech in Computer Science — AKTU (2022 – 2026) | GPA: 8.4',
     'SKILLS',
@@ -323,7 +282,7 @@
         return;
       }
       submitBtn.disabled = true;
-      submitBtn.textContent = 'Analyzing resume...';
+      submitBtn.classList.add('loading');
 
       try {
         const body = new FormData();
@@ -339,54 +298,43 @@
         const score = Math.max(0, Math.min(100, Number(r.ats_score) || 0));
         const circumference = 2 * Math.PI * 38;
         const offset = circumference - (score / 100) * circumference;
-        const ringColor = score >= 75 ? '#059669' : (score >= 55 ? '#D97706' : '#E11D48');
+        const scoreClass = score >= 75 ? 'score-good' : (score >= 55 ? 'score-warn' : 'score-low');
         const gradeLabel = score >= 75 ? 'Strong ATS match' : (score >= 55 ? 'Needs refinement' : 'High rejection risk');
         const gradeClass = score >= 75 ? 'badge-success' : (score >= 55 ? 'badge-warning' : 'badge-danger');
 
-        let html = '<div style="display:flex;align-items:center;gap:16px;margin-bottom:14px;">'
-          + '<div class="score-ring-wrap" style="width:84px;height:84px;">'
-          + '<svg class="score-ring-svg" style="width:84px;height:84px;" viewBox="0 0 92 92">'
+        let html = '<div style="display:flex;align-items:center;gap:18px;flex-wrap:wrap;margin-bottom:16px;">'
+          + '<div class="score-ring-wrap" style="width:88px;height:88px;">'
+          + '<svg class="score-ring-svg" style="width:88px;height:88px;" viewBox="0 0 92 92">'
           + '<circle class="score-ring-track" cx="46" cy="46" r="38"></circle>'
-          + '<circle class="score-ring-fill" cx="46" cy="46" r="38" stroke="' + ringColor + '" stroke-dasharray="' + circumference.toFixed(1) + '" stroke-dashoffset="' + offset.toFixed(1) + '"></circle>'
+          + '<circle class="score-ring-fill ' + scoreClass + '" cx="46" cy="46" r="38" stroke-dasharray="' + circumference.toFixed(1) + '" stroke-dashoffset="' + offset.toFixed(1) + '"></circle>'
           + '</svg>'
           + '<div class="score-ring-label"><span class="score-ring-num tabular">' + CA.esc(score) + '</span><span class="score-ring-sub">/ 100</span></div>'
           + '</div>'
           + '<div>'
           + '<span class="badge ' + gradeClass + ' badge-dot">' + gradeLabel + '</span>'
-          + '<div style="font-family:var(--font-display);font-weight:800;font-size:1.05rem;margin-top:6px;color:var(--ink);">ATS Parse Score</div>'
-          + '<div class="tabular" style="font-size:0.84rem;color:var(--ink-muted);">' + CA.esc(r.word_count) + ' words parsed</div>'
+          + '<div style="font-family:var(--font-display);font-weight:700;font-size:1.08rem;margin-top:6px;color:var(--ink);">ATS Parse Score</div>'
+          + '<div class="tabular" style="font-size:0.86rem;color:var(--ink-muted);">' + CA.esc(r.word_count) + ' words parsed</div>'
           + '</div>'
           + '</div>';
 
         if (r.role_match) {
-          html += '<div class="panel-muted" style="margin-bottom:12px;">'
-            + '<div style="font-size:0.89rem;margin-bottom:8px;"><strong>' + CA.esc(r.role_match.target_role) + ' alignment:</strong> '
-            + '<span class="badge badge-accent tabular" style="margin-left:4px;">' + CA.esc(r.role_match.match_percentage) + '%</span></div>';
-          if (r.role_match.matched_skills.length) {
-            html += '<div style="margin-bottom:5px;font-size:0.78rem;font-weight:700;color:var(--emerald);">Matched keywords</div>'
-              + '<div class="tag-list" style="margin-bottom:10px;">'
-              + r.role_match.matched_skills.map(s => '<span class="tag tag-matched">' + CA.esc(s) + '</span>').join('')
-              + '</div>';
-          }
-          if (r.role_match.missing_skills.length) {
-            html += '<div style="margin-bottom:5px;font-size:0.78rem;font-weight:700;color:var(--rose);">Missing target keywords</div>'
-              + '<div class="tag-list">'
-              + r.role_match.missing_skills.map(s => '<span class="tag tag-missing">' + CA.esc(s) + '</span>').join('')
-              + '</div>';
-          }
-          html += '</div>';
+          html += '<div style="margin-bottom:14px;"><div class="form-label">Target role alignment: ' + CA.esc(r.role_match.target_role) + ' (' + CA.esc(r.role_match.match_percentage) + '%)</div><div class="tag-list">';
+          (r.role_match.matched_skills || []).forEach(function(s) {
+            html += '<span class="tag tag-matched">' + CA.esc(s) + '</span>';
+          });
+          (r.role_match.missing_skills || []).forEach(function(s) {
+            html += '<span class="tag tag-missing">' + CA.esc(s) + '</span>';
+          });
+          html += '</div></div>';
         }
 
         if (r.recommendations && r.recommendations.length) {
-          html += '<div style="font-size:0.86rem;color:var(--ink-secondary);margin-bottom:14px;"><strong>Top fixes:</strong><ul style="margin:6px 0 0;padding-left:18px;">'
-            + r.recommendations.slice(0, 3).map(t => '<li style="margin-bottom:3px;">' + CA.esc(t) + '</li>').join('')
-            + '</ul></div>';
+          html += '<div><div class="form-label">Top recommendations</div><ul style="margin:0;padding-left:18px;color:var(--ink-secondary);font-size:0.9rem;display:flex;flex-direction:column;gap:6px;">';
+          r.recommendations.slice(0, 3).forEach(function(rec) {
+            html += '<li>' + CA.esc(rec) + '</li>';
+          });
+          html += '</ul></div>';
         }
-
-        html += '<div style="display:flex;gap:8px;flex-wrap:wrap;">'
-          + '<a href="/auth/register" class="btn btn-primary btn-sm">Save full roadmap free</a>'
-          + '<a href="/app/resume-builder" class="btn btn-secondary btn-sm">Build clean resume</a>'
-          + '</div>';
 
         resultBox.innerHTML = html;
         resultBox.style.display = 'block';
@@ -394,15 +342,18 @@
         CA.toast('Could not analyze resume right now.', 'error');
       } finally {
         submitBtn.disabled = false;
-        submitBtn.textContent = 'Check ATS score & missing keywords';
+        submitBtn.classList.remove('loading');
       }
     });
   }
 
-  // Interactive Role Explorer
   const roleButtons = document.querySelectorAll('#role-tabs .segment-btn');
   async function loadRole(roleName) {
-    roleButtons.forEach(b => b.classList.toggle('active', b.getAttribute('data-role') === roleName));
+    roleButtons.forEach(function(b) {
+      const active = b.getAttribute('data-role') === roleName;
+      b.classList.toggle('active', active);
+      b.setAttribute('aria-selected', active ? 'true' : 'false');
+    });
     try {
       const data = await CA.apiJson('/api/role-skills/' + encodeURIComponent(roleName));
       if (!data.success) return;
@@ -411,18 +362,22 @@
       document.getElementById('role-salary').textContent = data.salary_range || data.avg_salary;
       document.getElementById('role-desc').textContent = data.description || '';
       document.getElementById('role-core-skills').innerHTML = (data.required_skills || [])
-        .map(s => '<span class="tag">' + CA.esc(s) + '</span>').join('');
+        .map(function(s) { return '<span class="tag">' + CA.esc(s) + '</span>'; }).join('');
       document.getElementById('role-bonus-skills').innerHTML = (data.nice_to_have_skills || [])
-        .map(s => '<span class="tag tag-neutral">' + CA.esc(s) + '</span>').join('');
+        .map(function(s) { return '<span class="tag tag-neutral">' + CA.esc(s) + '</span>'; }).join('');
 
-      const ms = data.milestones || [];
-      document.getElementById('role-milestones').innerHTML = ms.length
-        ? ms.map(m => '<div class="milestone-node"><span class="milestone-pill">Day ' + CA.esc(m.day) + '</span><div><strong style="color:var(--ink);display:block;">' + CA.esc(m.title) + '</strong><div style="color:var(--ink-secondary);font-size:0.84rem;margin-top:2px;">' + CA.esc(m.detail) + '</div></div></div>').join('')
-        : '<div style="color:var(--ink-muted);">Choose a role to view its 30/60/90-day outline.</div>';
+      const ms = data.milestones || [
+        { day: 30, title: 'Core foundations & tooling', detail: 'Master core languages, version control, and build one working baseline project.' },
+        { day: 60, title: 'Production portfolio proof', detail: 'Add testing, data storage, and measurable outcomes aligned to real job descriptions.' },
+        { day: 90, title: 'ATS resume & interview readiness', detail: 'Export a clean resume, verify keyword alignment, and run weekly mock drills.' }
+      ];
+      document.getElementById('role-milestones').innerHTML = ms.map(function(m) {
+        return '<div class="milestone-node"><span class="milestone-pill">Day ' + CA.esc(m.day) + '</span><div><strong style="color:var(--ink);display:block;">' + CA.esc(m.title) + '</strong><div style="color:var(--ink-secondary);font-size:0.85rem;margin-top:2px;">' + CA.esc(m.detail) + '</div></div></div>';
+      }).join('');
     } catch (e) {}
   }
 
-  roleButtons.forEach(btn => {
+  roleButtons.forEach(function(btn) {
     btn.addEventListener('click', function() { loadRole(btn.getAttribute('data-role')); });
   });
   loadRole('Backend Engineer');

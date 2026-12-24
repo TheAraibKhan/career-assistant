@@ -6,6 +6,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>{% block title %}Workspace — Career Assistant{% endblock %}</title>
   <link rel="icon" type="image/svg+xml" href="{{ url_for('favicon') }}">
+  <link rel="preload" href="{{ url_for('static', filename='fonts/inter-latin-400-normal.woff2') }}" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="{{ url_for('static', filename='fonts/plus-jakarta-sans-latin-700-normal.woff2') }}" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}">
   <script>
     (function() {
@@ -34,10 +36,10 @@
       <div class="sidebar-profile-card">
         <span class="avatar-circle" aria-hidden="true">{{ (current_user.full_name[0] if current_user.full_name else current_user.email[0])|upper }}</span>
         <div style="min-width:0;flex:1;">
-          <div style="font-family:var(--font-display);font-weight:800;font-size:0.88rem;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">
+          <div style="font-family:var(--font-display);font-weight:700;font-size:0.88rem;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">
             {{ current_user.full_name.split(' ')[0] if current_user.full_name else 'Member' }}
           </div>
-          <div style="font-size:0.75rem;color:var(--accent);font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">
+          <div style="font-size:0.76rem;color:var(--accent);font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">
             Active Workspace
           </div>
         </div>
@@ -47,41 +49,41 @@
       <nav class="sidebar-nav">
         <div class="nav-section">
           <div class="nav-section-label">Overview</div>
-          <a class="nav-link nav-ico-blue {% if p == '/app' %}active{% endif %}" href="{{ url_for('career_ai.dashboard') }}">{{ icon('grid') }} Dashboard</a>
-          <a class="nav-link nav-ico-blue {% if p == '/app/insights' %}active{% endif %}" href="{{ url_for('career_ai.insights') }}">{{ icon('chart') }} Insights &amp; Activity</a>
+          <a class="nav-link {% if p == '/app' %}active{% endif %}" href="{{ url_for('career_ai.dashboard') }}" {% if p == '/app' %}aria-current="page"{% endif %}>{{ icon('grid') }} Dashboard</a>
+          <a class="nav-link {% if p == '/app/insights' %}active{% endif %}" href="{{ url_for('career_ai.insights') }}" {% if p == '/app/insights' %}aria-current="page"{% endif %}>{{ icon('chart') }} Insights &amp; Activity</a>
         </div>
 
         <div class="nav-section">
           <div class="nav-section-label">Plan &amp; Build</div>
-          <a class="nav-link nav-emerald nav-ico-emerald {% if p == '/app/roadmap' %}active{% endif %}" href="{{ url_for('career_ai.roadmap') }}">{{ icon('map') }} Career Roadmap</a>
-          <a class="nav-link nav-emerald nav-ico-emerald {% if p == '/app/journey' %}active{% endif %}" href="{{ url_for('career_ai.journey') }}">{{ icon('compass') }} 16-Week Journey</a>
-          <a class="nav-link nav-emerald nav-ico-emerald {% if p == '/app/projects' %}active{% endif %}" href="{{ url_for('career_ai.projects') }}">{{ icon('folder') }} Portfolio Projects</a>
+          <a class="nav-link {% if p == '/app/roadmap' %}active{% endif %}" href="{{ url_for('career_ai.roadmap') }}" {% if p == '/app/roadmap' %}aria-current="page"{% endif %}>{{ icon('map') }} Career Roadmap</a>
+          <a class="nav-link {% if p == '/app/journey' %}active{% endif %}" href="{{ url_for('career_ai.journey') }}" {% if p == '/app/journey' %}aria-current="page"{% endif %}>{{ icon('compass') }} 16-Week Journey</a>
+          <a class="nav-link {% if p == '/app/projects' %}active{% endif %}" href="{{ url_for('career_ai.projects') }}" {% if p == '/app/projects' %}aria-current="page"{% endif %}>{{ icon('folder') }} Portfolio Projects</a>
         </div>
 
         <div class="nav-section">
           <div class="nav-section-label">Resume Studio</div>
-          <a class="nav-link nav-violet nav-ico-violet {% if p == '/app/resume-lab' %}active{% endif %}" href="{{ url_for('career_ai.resume_lab') }}">{{ icon('file-text') }} Resume Lab (ATS)</a>
-          <a class="nav-link nav-violet nav-ico-violet {% if p.startswith('/app/resume-builder') %}active{% endif %}" href="{{ url_for('resume_builder.builder') }}">{{ icon('edit') }} Resume Builder</a>
-          <a class="nav-link nav-violet nav-ico-violet {% if p == '/features/resume-health' %}active{% endif %}" href="{{ url_for('features.resume_health') }}">{{ icon('activity') }} Resume Health</a>
-          <a class="nav-link nav-violet nav-ico-violet {% if p == '/guidance/resume-evolution' %}active{% endif %}" href="{{ url_for('guidance.resume_evolution') }}">{{ icon('layers') }} Resume Evolution</a>
+          <a class="nav-link {% if p == '/app/resume-lab' %}active{% endif %}" href="{{ url_for('career_ai.resume_lab') }}" {% if p == '/app/resume-lab' %}aria-current="page"{% endif %}>{{ icon('file-text') }} Resume Lab (ATS)</a>
+          <a class="nav-link {% if p.startswith('/app/resume-builder') %}active{% endif %}" href="{{ url_for('resume_builder.builder') }}" {% if p.startswith('/app/resume-builder') %}aria-current="page"{% endif %}>{{ icon('edit') }} Resume Builder</a>
+          <a class="nav-link {% if p == '/features/resume-health' %}active{% endif %}" href="{{ url_for('features.resume_health') }}" {% if p == '/features/resume-health' %}aria-current="page"{% endif %}>{{ icon('activity') }} Resume Health</a>
+          <a class="nav-link {% if p == '/guidance/resume-evolution' %}active{% endif %}" href="{{ url_for('guidance.resume_evolution') }}" {% if p == '/guidance/resume-evolution' %}aria-current="page"{% endif %}>{{ icon('layers') }} Resume Evolution</a>
         </div>
 
         <div class="nav-section">
           <div class="nav-section-label">Skill &amp; Role Intelligence</div>
-          <a class="nav-link nav-amber nav-ico-amber {% if p == '/features/target-role' %}active{% endif %}" href="{{ url_for('features.target_role') }}">{{ icon('target') }} Target Role</a>
-          <a class="nav-link nav-amber nav-ico-amber {% if p == '/features/skill-gap' %}active{% endif %}" href="{{ url_for('features.skill_gap') }}">{{ icon('sliders') }} Skill Gap Analysis</a>
-          <a class="nav-link nav-amber nav-ico-amber {% if p == '/features/application-readiness' %}active{% endif %}" href="{{ url_for('features.application_readiness') }}">{{ icon('briefcase') }} Job Match Checker</a>
-          <a class="nav-link nav-amber nav-ico-amber {% if p == '/features/career-confidence' %}active{% endif %}" href="{{ url_for('features.career_confidence') }}">{{ icon('shield') }} Confidence Index</a>
+          <a class="nav-link {% if p == '/features/target-role' %}active{% endif %}" href="{{ url_for('features.target_role') }}" {% if p == '/features/target-role' %}aria-current="page"{% endif %}>{{ icon('target') }} Target Role</a>
+          <a class="nav-link {% if p == '/features/skill-gap' %}active{% endif %}" href="{{ url_for('features.skill_gap') }}" {% if p == '/features/skill-gap' %}aria-current="page"{% endif %}>{{ icon('sliders') }} Skill Gap Analysis</a>
+          <a class="nav-link {% if p == '/features/application-readiness' %}active{% endif %}" href="{{ url_for('features.application_readiness') }}" {% if p == '/features/application-readiness' %}aria-current="page"{% endif %}>{{ icon('briefcase') }} Job Match Checker</a>
+          <a class="nav-link {% if p == '/features/career-confidence' %}active{% endif %}" href="{{ url_for('features.career_confidence') }}" {% if p == '/features/career-confidence' %}aria-current="page"{% endif %}>{{ icon('shield') }} Confidence Index</a>
         </div>
 
         <div class="nav-section">
           <div class="nav-section-label">Guidance &amp; Execution</div>
-          <a class="nav-link nav-cyan nav-ico-cyan {% if p == '/guidance' or p == '/guidance/' %}active{% endif %}" href="{{ url_for('guidance.guidance_home') }}">{{ icon('book') }} Guidance Hub</a>
-          <a class="nav-link nav-cyan nav-ico-cyan {% if p == '/guidance/learning-path' %}active{% endif %}" href="{{ url_for('guidance.learning_path') }}">{{ icon('layers') }} Learning Path</a>
-          <a class="nav-link nav-cyan nav-ico-cyan {% if p == '/guidance/actions' %}active{% endif %}" href="{{ url_for('guidance.actions') }}">{{ icon('check-square') }} Weekly Action Plan</a>
-          <a class="nav-link nav-cyan nav-ico-cyan {% if p == '/features/career-timeline' %}active{% endif %}" href="{{ url_for('features.career_timeline') }}">{{ icon('clock') }} Career Timeline</a>
-          <a class="nav-link nav-cyan nav-ico-cyan {% if p == '/features/weekly-checkin' %}active{% endif %}" href="{{ url_for('features.weekly_checkin') }}">{{ icon('calendar') }} Weekly Check-in</a>
-          <a class="nav-link nav-cyan nav-ico-cyan {% if p == '/features/decision-support' %}active{% endif %}" href="{{ url_for('features.decision_support') }}">{{ icon('compass') }} Decision Support</a>
+          <a class="nav-link {% if p == '/guidance' or p == '/guidance/' %}active{% endif %}" href="{{ url_for('guidance.guidance_home') }}" {% if p == '/guidance' or p == '/guidance/' %}aria-current="page"{% endif %}>{{ icon('book') }} Guidance Hub</a>
+          <a class="nav-link {% if p == '/guidance/learning-path' %}active{% endif %}" href="{{ url_for('guidance.learning_path') }}" {% if p == '/guidance/learning-path' %}aria-current="page"{% endif %}>{{ icon('layers') }} Learning Path</a>
+          <a class="nav-link {% if p == '/guidance/actions' %}active{% endif %}" href="{{ url_for('guidance.actions') }}" {% if p == '/guidance/actions' %}aria-current="page"{% endif %}>{{ icon('check-square') }} Weekly Action Plan</a>
+          <a class="nav-link {% if p == '/features/career-timeline' %}active{% endif %}" href="{{ url_for('features.career_timeline') }}" {% if p == '/features/career-timeline' %}aria-current="page"{% endif %}>{{ icon('clock') }} Career Timeline</a>
+          <a class="nav-link {% if p == '/features/weekly-checkin' %}active{% endif %}" href="{{ url_for('features.weekly_checkin') }}" {% if p == '/features/weekly-checkin' %}aria-current="page"{% endif %}>{{ icon('calendar') }} Weekly Check-in</a>
+          <a class="nav-link {% if p == '/features/decision-support' %}active{% endif %}" href="{{ url_for('features.decision_support') }}" {% if p == '/features/decision-support' %}aria-current="page"{% endif %}>{{ icon('compass') }} Decision Support</a>
         </div>
       </nav>
 
@@ -91,27 +93,29 @@
       </div>
     </aside>
 
+    <div class="sidebar-backdrop" id="sidebar-backdrop" aria-hidden="true"></div>
+
     <div class="app-main">
       <header class="app-topbar">
         <div class="topbar-left">
-          <button type="button" class="icon-btn sidebar-toggle-btn" id="sidebar-toggle" aria-label="Open workspace navigation">
+          <button type="button" class="icon-btn sidebar-toggle-btn" id="sidebar-toggle" aria-label="Open workspace navigation" aria-expanded="false" aria-controls="app-sidebar">
             {{ icon('menu', 'icon icon-sm') }}
           </button>
           <div class="topbar-title">{% block topbar_title %}Workspace{% endblock %}</div>
         </div>
         <div class="topbar-right">
-          <button type="button" class="btn btn-primary btn-sm" data-open-advisor>
-            {{ icon('message', 'icon icon-sm') }} Ask Advisor
+          <button type="button" class="btn btn-primary btn-sm topbar-ask-btn" data-open-advisor aria-label="Ask Career Advisor">
+            {{ icon('message', 'icon icon-sm') }} <span class="topbar-ask-text">Ask Advisor</span>
           </button>
           <button type="button" class="icon-btn" data-theme-toggle aria-label="Toggle color theme" title="Toggle theme">
             {{ icon('moon', 'icon icon-sm') }}
           </button>
           {% if current_user %}
             <a href="{{ url_for('auth.profile') }}" class="btn btn-ghost btn-sm" title="{{ current_user.email }}">
-              <span class="avatar-circle" style="width:26px;height:26px;border-radius:7px;font-size:0.76rem;" aria-hidden="true">{{ (current_user.full_name[0] if current_user.full_name else current_user.email[0])|upper }}</span>
-              {{ current_user.full_name.split(' ')[0] if current_user.full_name else 'Account' }}
+              <span class="avatar-circle" style="width:28px;height:28px;font-size:0.76rem;" aria-hidden="true">{{ (current_user.full_name[0] if current_user.full_name else current_user.email[0])|upper }}</span>
+              <span class="topbar-user-name">{{ current_user.full_name.split(' ')[0] if current_user.full_name else 'Account' }}</span>
             </a>
-            <a href="{{ url_for('auth.logout') }}" class="btn btn-secondary btn-sm">Sign out</a>
+            <a href="{{ url_for('auth.logout') }}" class="btn btn-secondary btn-sm">Sign Out</a>
           {% endif %}
         </div>
       </header>
@@ -121,7 +125,8 @@
           {% if messages %}
             {% for category, msg in messages %}
               <div class="alert alert-{{ 'error' if category == 'error' else ('warning' if category == 'warning' else 'success') }}" role="status">
-                {{ msg }}
+                {% if category == 'error' %}{{ icon('alert-circle', 'icon icon-sm') }}{% elif category == 'warning' %}{{ icon('alert-triangle', 'icon icon-sm') }}{% else %}{{ icon('check-circle', 'icon icon-sm') }}{% endif %}
+                <span>{{ msg }}</span>
               </div>
             {% endfor %}
           {% endif %}
@@ -137,8 +142,8 @@
   <aside class="advisor-drawer" id="advisor-drawer" aria-label="Career Advisor" aria-hidden="true">
     <div class="drawer-head">
       <div>
-        <strong style="display:block;font-size:0.96rem;">Career Advisor</strong>
-        <span style="font-size:0.8rem;color:var(--ink-muted);">Grounded in your profile, ATS score &amp; skill gaps</span>
+        <strong style="display:block;font-family:var(--font-display);font-size:0.98rem;">Career Advisor</strong>
+        <span style="font-size:0.8rem;color:#CBD5E1;">Grounded in your profile, ATS score &amp; skill gaps</span>
       </div>
       <button type="button" class="icon-btn" data-close-advisor aria-label="Close advisor">
         {{ icon('x', 'icon icon-sm') }}
