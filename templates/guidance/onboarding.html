@@ -1,0 +1,85 @@
+{% extends 'workspace_base.html' %}
+
+{% block title %}Guidance Profile Setup — Career Assistant{% endblock %}
+{% block topbar_title %}Guidance Profile Setup{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1>Set Up Your Career Guidance Profile</h1>
+    <p>Answer five focused questions so we can build your skill-gap breakdown, prioritized learning path, and weekly action plan.</p>
+  </div>
+</div>
+
+<div class="container-narrow" style="padding:0;">
+  <div class="card">
+    <form method="POST" action="{{ url_for('guidance.onboarding') }}">
+      <div class="form-row">
+        <div class="form-group">
+          <label class="form-label" for="education_level">Current education stage</label>
+          <select id="education_level" name="education_level" class="form-select">
+            {% set edu = existing.education_level if existing else 'bachelors' %}
+            {% for val, lbl in [('high-school', 'High School'), ('bachelors', 'Undergraduate / Bachelor\'s'), ('masters', 'Master\'s / Postgraduate'), ('bootcamp', 'Self-taught / Bootcamp'), ('working', 'Working Professional')] %}
+              <option value="{{ val }}" {% if edu == val %}selected{% endif %}>{{ lbl }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="experience_level">Practical experience</label>
+          <select id="experience_level" name="experience_level" class="form-select">
+            {% set exp = existing.experience_level if existing else 'beginner' %}
+            {% for val, lbl in [('beginner', 'Beginner (0–1 projects)'), ('intermediate', 'Intermediate (1–2 internships / projects)'), ('advanced', 'Advanced (2+ years shipped work)')] %}
+              <option value="{{ val }}" {% if exp == val %}selected{% endif %}>{{ lbl }}</option>
+            {% endfor %}
+          </select>
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label class="form-label" for="career_goals">Target role or career goal</label>
+        <input type="text" id="career_goals" name="career_goals" class="form-input" required value="{{ existing.career_goals if existing else '' }}" placeholder="e.g. Backend Engineer, Data Analyst, UI/UX Designer">
+      </div>
+
+      <div class="form-group">
+        <label class="form-label" for="current_skills">Current skills (comma-separated)</label>
+        <input type="text" id="current_skills" name="current_skills" class="form-input" value="{{ existing.current_skills|join(', ') if existing and existing.current_skills else '' }}" placeholder="e.g. Python, SQL, Git, HTML, CSS">
+      </div>
+
+      <div class="form-group">
+        <label class="form-label">Primary interest areas</label>
+        {% set cur_int = existing.interests if existing else ['tech'] %}
+        <div class="checkbox-grid">
+          {% for val, lbl in [('tech', 'Software / Engineering'), ('data', 'Data & Analytics'), ('design', 'UI/UX Design'), ('business', 'Product & Business')] %}
+            <label class="check-chip">
+              <input type="checkbox" name="interests" value="{{ val }}" {% if val in cur_int %}checked{% endif %}>
+              <span>{{ lbl }}</span>
+            </label>
+          {% endfor %}
+        </div>
+      </div>
+
+      <div class="form-row-3">
+        <div class="form-group">
+          <label class="form-label" for="available_hours_per_week">Hours / week</label>
+          <input type="number" id="available_hours_per_week" name="available_hours_per_week" class="form-input" min="1" max="60" value="{{ existing.available_hours_per_week if existing else 10 }}">
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="target_timeline_months">Target timeline (months)</label>
+          <input type="number" id="target_timeline_months" name="target_timeline_months" class="form-input" min="1" max="36" value="{{ existing.target_timeline_months if existing else 6 }}">
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="learning_style">Preferred style</label>
+          <select id="learning_style" name="learning_style" class="form-select">
+            {% set ls = existing.learning_style if existing else 'hands-on' %}
+            {% for val, lbl in [('hands-on', 'Hands-on projects'), ('structured', 'Step-by-step roadmap'), ('reading', 'Documentation & guides')] %}
+              <option value="{{ val }}" {% if ls == val %}selected{% endif %}>{{ lbl }}</option>
+            {% endfor %}
+          </select>
+        </div>
+      </div>
+
+      <button type="submit" class="btn btn-primary">Save &amp; build my plan</button>
+    </form>
+  </div>
+</div>
+{% endblock %}

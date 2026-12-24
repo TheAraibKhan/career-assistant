@@ -1,63 +1,35 @@
 @echo off
-REM Smart Career Assistant - Quick Start Guide (Windows)
-REM This script helps you get started with the redesigned SaaS platform
+setlocal
 
-echo.
-echo ================================
-echo Launching Smart Career Assistant SaaS
-echo ================================
-echo.
+echo Starting CareerAssist...
 
-REM Check Python
-echo Checking Python installation...
-python --version
+python --version >nul 2>&1
 if errorlevel 1 (
-    echo ERROR: Python not found. Please install Python 3.8+
+    echo ERROR: Python 3.9+ is required.
     pause
     exit /b 1
 )
-echo OK: Python found
-echo.
 
-REM Install dependencies
-echo Installing/updating dependencies...
-pip install -r requirements.txt
+python -m pip install -q -r requirements.txt
 if errorlevel 1 (
-    echo ERROR: Failed to install dependencies
+    echo ERROR: Failed to install dependencies.
     pause
     exit /b 1
 )
-echo OK: Dependencies installed
-echo.
 
-REM Run tests
-echo Running integration tests...
-python test_integration_saas.py
+echo Running test suite...
+python -m pytest -q
 if errorlevel 1 (
-    echo WARNING: Some tests failed - check output above
-) else (
-    echo OK: All integration tests passed!
+    echo WARNING: Some tests reported failures - check output above.
 )
-echo.
 
-REM Start application
 echo.
-echo ================================
-echo Starting application...
-echo ================================
+echo CareerAssist is running at http://localhost:5000
+echo   Home:            http://localhost:5000/
+echo   Workspace:       http://localhost:5000/app
+echo   Resume Lab:      http://localhost:5000/app/resume-lab
+echo   Guidance Hub:    http://localhost:5000/guidance/
+echo   ATS Diagnostics: http://localhost:5000/features/ats-detection
 echo.
-echo The application will be available at: http://localhost:5000
-echo.
-echo Quick Links:
-echo   - Home: http://localhost:5000/
-echo   - Resume Upload: http://localhost:5000/resume/upload
-echo   - Chatbot (requires login): http://localhost:5000/chatbot/
-echo   - API Greeting: http://localhost:5000/api/chat/greeting
-echo.
-echo Press Ctrl+C to stop the server
-echo.
-echo.
-
 python app.py
-
 pause

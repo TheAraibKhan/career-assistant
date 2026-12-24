@@ -1,0 +1,127 @@
+{% extends 'workspace_base.html' %}
+
+{% block title %}Career Profile Setup — Career Assistant{% endblock %}
+{% block topbar_title %}Career Profile Setup{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1>Career Profile Setup</h1>
+    <p>Tell us your current stage, skills, and goals. Saving updates your roadmap, skill gaps, and guidance plan together.</p>
+  </div>
+  <div class="page-actions">
+    <a href="{{ url_for('career_ai.dashboard') }}" class="btn btn-secondary btn-sm">Back to Dashboard</a>
+  </div>
+</div>
+
+<div class="container-narrow" style="padding:0;">
+  <div class="card">
+    <form id="onboarding-form">
+      <div class="form-group">
+        <label class="form-label">What stage are you currently in?</label>
+        <div class="checkbox-grid">
+          {% set cur_phase = profile['user'].get('phase', 'college') %}
+          {% for val, lbl in [('pre-college', 'Pre-College / High School'), ('college', 'College / University'), ('post-college', 'Post-College / Working')] %}
+            <label class="check-chip">
+              <input type="radio" name="phase" value="{{ val }}" {% if cur_phase == val %}checked{% endif %}>
+              <span>{{ lbl }}</span>
+            </label>
+          {% endfor %}
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label class="form-label" for="skills">Current skills (comma-separated)</label>
+        <input type="text" id="skills" name="skills" class="form-input" value="{{ profile['profile']['skills']|join(', ') if profile['profile']['skills'] else '' }}" placeholder="Python, SQL, Git, HTML, Communication">
+        <div class="form-hint">List tools and subjects you already have working familiarity with.</div>
+      </div>
+
+      <div class="form-group">
+        <label class="form-label">Career interests</label>
+        {% set cur_interests = profile['profile']['interests'] %}
+        <div class="checkbox-grid">
+          {% for item in ['Tech', 'Data & Analytics', 'Design', 'Product', 'Business', 'Core Engineering'] %}
+            <label class="check-chip">
+              <input type="checkbox" name="interests" value="{{ item }}" {% if item in cur_interests %}checked{% endif %}>
+              <span>{{ item }}</span>
+            </label>
+          {% endfor %}
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label class="form-label">Primary goals</label>
+        {% set cur_goals = profile['profile']['goals'] %}
+        <div class="checkbox-grid">
+          {% for goal in ['Land internship', 'Land full-time role', 'Career switch', 'Build strong portfolio', 'Prepare for placements'] %}
+            <label class="check-chip">
+              <input type="checkbox" name="goals" value="{{ goal }}" {% if goal in cur_goals %}checked{% endif %}>
+              <span>{{ goal }}</span>
+            </label>
+          {% endfor %}
+        </div>
+      </div>
+
+      <div class="form-group" style="max-width:260px;">
+        <label class="form-label" for="daily_time">Focused study time available daily (hours)</label>
+        <select id="daily_time" name="daily_time" class="form-select">
+          {% for h in [1, 2, 3, 4, 5] %}
+            <option value="{{ h }}" {% if (profile['profile'].daily_time or 1) == h %}selected{% endif %}>{{ h }} hour{{ '' if h == 1 else 's' }} / day</option>
+          {% endfor %}
+        </select>
+      </div>
+
+      <div id="onboarding-status" style="display:none;margin-bottom:12px;"></div>
+      <button type="submit" id="onboarding-submit" class="btn btn-primary">Save profile &amp; generate roadmap</button>
+    </form>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function() {
+  document.getElementById('onboarding-form').addEventListener('submit', async function(e) {
+    e.preventDefault();
+    const btn = document.getElementById('onboarding-submit');
+    const statusBox = document.getElementById('onboarding-status');
+    btn.disabled = true;
+    btn.textContent = 'Saving...';
+
+    const phase = (document.querySelector('input[name="phase"]:checked') || {}).value || 'college';
+    const interests = Array.from(document.querySelectorAll('input[name="interests"]:checked')).map(el => el.value);
+    const goals = Array.from(document.querySelectorAll('input[name="goals"]:checked')).map(el => el.value);
+    const skills = document.getElementById('skills').value;
+    const daily_time = document.getElementById('daily_time').value;
+
+    const body = new URLSearchParams();
+    body.append('phase', phase);
+    body.append('skills', skills);
+    body.append('daily_time', daily_time);
+    interests.forEach(v => body.append('interests', v));
+    goals.forEach(v => body.append('goals', v));
+
+    try {
+      const res = await CA.apiJson('/app/onboarding', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: body.toString()
+      });
+      if (res.success) {
+        CA.toast('Profile saved — roadmap updated.', 'success');
+        window.location.href = res.redirect || '/app';
+      } else {
+        statusBox.className = 'alert alert-error';
+        statusBox.textContent = res.error || 'Could not save profile.';
+        statusBox.style.display = 'block';
+      }
+    } catch (err) {
+      CA.toast('Network error while saving profile.', 'error');
+    } finally {
+      btn.disabled = false;
+      btn.textContent = 'Save profile & generate roadmap';
+    }
+  });
+})();
+</script>
+{% endblock %}

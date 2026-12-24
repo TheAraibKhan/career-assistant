@@ -1,12 +1,14 @@
-from database.db import get_db
+"""Database schema initialization and core persistence helpers."""
 import json
 from datetime import datetime
+from database.db import get_db
+
 
 def create_table():
-    """Create or migrate database tables."""
+    """Create and migrate all SQLite tables safely."""
     db = get_db()
-    
-    # Main submissions table with enhanced schema
+
+    # Main career submissions table
     db.execute('''
         CREATE TABLE IF NOT EXISTS submissions (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -29,20 +31,17 @@ def create_table():
             updated_at TEXT NOT NULL
         )
     ''')
-    
-    # Migrate existing submissions table if needed (add user_id column)
-    try:
-        db.execute('ALTER TABLE submissions ADD COLUMN user_id TEXT')
-    except:
-        pass  # Column already exists
-    
-    # User accounts table with SaaS tier support
+
+    # User accounts table
     db.execute('''
         CREATE TABLE IF NOT EXISTS users (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             email TEXT UNIQUE NOT NULL,
             password_hash TEXT NOT NULL,
             full_name TEXT,
+            bio TEXT DEFAULT '',
+            career_interest TEXT DEFAULT '',
+            experience_level TEXT DEFAULT 'beginner',
             profile_image_path TEXT,
             is_premium INTEGER DEFAULT 0,
             tier TEXT DEFAULT 'free',
@@ -54,7 +53,49 @@ def create_table():
             is_active INTEGER DEFAULT 1
         )
     ''')
-    
+
+    # Contact messages (supports guest & logged-in submissions)
+    db.execute('''
+        CREATE TABLE IF NOT EXISTS contact_messages (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            user_id TEXT,
+            name TEXT NOT NULL,
+            email TEXT NOT NULL,
+            subject TEXT NOT NULL,
+            message TEXT NOT NULL,
+            status TEXT DEFAULT 'new',
+            created_at TEXT NOT NULL
+        )
+    ''')
+
+    # Quick resume text-paste / extraction analyses
+    db.execute('''
+        CREATE TABLE IF NOT EXISTS quick_analyses (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            user_id TEXT,
+            resume_text TEXT,
+            target_role TEXT,
+            ats_score INTEGER,
+            overall_score INTEGER,
+            skills_found TEXT,
+            recommendations TEXT,
+            created_at TEXT NOT NULL
+        )
+    ''')
+
+    # Resume Builder drafts
+    db.execute('''
+        CREATE TABLE IF NOT EXISTS resume_drafts (
+            id TEXT PRIMARY KEY,
+            user_id TEXT NOT NULL,
+            title TEXT DEFAULT 'Untitled Resume',
+            template_id TEXT DEFAULT 'clean',
+            data_json TEXT NOT NULL,
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL
+        )
+    ''')
+
     # Chat history table
     db.execute('''
         CREATE TABLE IF NOT EXISTS chat_history (
@@ -68,7 +109,7 @@ def create_table():
             created_at TEXT NOT NULL
         )
     ''')
-    
+
     # Analytics table
     db.execute('''
         CREATE TABLE IF NOT EXISTS chatbot_analytics (
@@ -79,7 +120,7 @@ def create_table():
             created_at TEXT NOT NULL
         )
     ''')
-    
+
     # Resume analysis cache
     db.execute('''
         CREATE TABLE IF NOT EXISTS resume_cache (
@@ -91,37 +132,35 @@ def create_table():
             created_at TEXT NOT NULL
         )
     ''')
-    
+
     # SaaS Usage Tracking - Daily
     db.execute('''
         CREATE TABLE IF NOT EXISTS usage_tracking_daily (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
-            user_id INTEGER NOT NULL,
+            user_id TEXT NOT NULL,
             date TEXT NOT NULL,
             career_analyses_used INTEGER DEFAULT 0,
             resume_uploads_used INTEGER DEFAULT 0,
             chatbot_messages_used INTEGER DEFAULT 0,
             created_at TEXT NOT NULL,
-            UNIQUE(user_id, date),
-            FOREIGN KEY(user_id) REFERENCES users(id)
+            UNIQUE(user_id, date)
         )
     ''')
-    
+
     # SaaS Usage Tracking - Monthly
     db.execute('''
         CREATE TABLE IF NOT EXISTS usage_tracking_monthly (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
-            user_id INTEGER NOT NULL,
+            user_id TEXT NOT NULL,
             year_month TEXT NOT NULL,
             career_analyses_used INTEGER DEFAULT 0,
             resume_uploads_used INTEGER DEFAULT 0,
             chatbot_messages_used INTEGER DEFAULT 0,
             created_at TEXT NOT NULL,
-            UNIQUE(user_id, year_month),
-            FOREIGN KEY(user_id) REFERENCES users(id)
+            UNIQUE(user_id, year_month)
         )
     ''')
-    
+
     # Feature Flags & Tier Configuration
     db.execute('''
         CREATE TABLE IF NOT EXISTS tier_config (
@@ -134,19 +173,19 @@ def create_table():
             price_monthly REAL DEFAULT 0.0
         )
     ''')
-    
+
     # User Experience & Feedback
     db.execute('''
         CREATE TABLE IF NOT EXISTS user_feedback (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
-            user_id TEXT NOT NULL,
+            user_id TEXT,
             feedback_text TEXT NOT NULL,
             rating INTEGER,
             feature TEXT,
             submitted_at TEXT NOT NULL
         )
     ''')
-    
+
     # User Stats & Activity Tracking
     db.execute('''
         CREATE TABLE IF NOT EXISTS user_stats (
@@ -163,8 +202,8 @@ def create_table():
             updated_at TEXT NOT NULL
         )
     ''')
-    
-    # Activity Log - Track all user actions
+
+    # Activity Log
     db.execute('''
         CREATE TABLE IF NOT EXISTS activity_log (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -176,20 +215,21 @@ def create_table():
             created_at TEXT NOT NULL
         )
     ''')
-    
-    # Task Completion - Track which tasks user completed
+
+    # Task Completion
     db.execute('''
         CREATE TABLE IF NOT EXISTS task_completion (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             user_id TEXT NOT NULL,
+            task_key TEXT,
             task_title TEXT NOT NULL,
             xp_earned INTEGER DEFAULT 0,
             completed_at TEXT NOT NULL,
             roadmap_item TEXT
         )
     ''')
-    
-    # Skill Progress - Track progress per skill
+
+    # Skill Progress
     db.execute('''
         CREATE TABLE IF NOT EXISTS skill_progress (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -203,7 +243,40 @@ def create_table():
         )
     ''')
 
-    # User Interactions for UX Analytics
+    # Per-user project & journey & roadmap step progress
+    db.execute('''
+        CREATE TABLE IF NOT EXISTS user_project_progress (
+            user_id TEXT NOT NULL,
+            project_id TEXT NOT NULL,
+            status TEXT DEFAULT 'not_started',
+            completed_steps TEXT DEFAULT '[]',
+            updated_at TEXT NOT NULL,
+            PRIMARY KEY (user_id, project_id)
+        )
+    ''')
+
+    db.execute('''
+        CREATE TABLE IF NOT EXISTS user_journey_progress (
+            user_id TEXT NOT NULL,
+            phase TEXT NOT NULL,
+            milestone_index INTEGER NOT NULL,
+            status TEXT DEFAULT 'not_started',
+            updated_at TEXT NOT NULL,
+            PRIMARY KEY (user_id, phase, milestone_index)
+        )
+    ''')
+
+    db.execute('''
+        CREATE TABLE IF NOT EXISTS user_roadmap_step_progress (
+            user_id TEXT NOT NULL,
+            step_key TEXT NOT NULL,
+            completed INTEGER DEFAULT 1,
+            completed_at TEXT NOT NULL,
+            PRIMARY KEY (user_id, step_key)
+        )
+    ''')
+
+    # User Interactions
     db.execute('''
         CREATE TABLE IF NOT EXISTS user_interactions (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -213,7 +286,7 @@ def create_table():
             timestamp TEXT NOT NULL
         )
     ''')
-    
+
     # Onboarding Progress Tracking
     db.execute('''
         CREATE TABLE IF NOT EXISTS onboarding_progress (
@@ -228,8 +301,8 @@ def create_table():
             last_updated TEXT NOT NULL
         )
     ''')
-    
-    # User Preferences & Personalization
+
+    # User Preferences
     db.execute('''
         CREATE TABLE IF NOT EXISTS user_preferences (
             user_id TEXT PRIMARY KEY,
@@ -243,8 +316,8 @@ def create_table():
             updated_at TEXT NOT NULL
         )
     ''')
-    
-    # User Achievements & Milestones
+
+    # User Achievements
     db.execute('''
         CREATE TABLE IF NOT EXISTS user_achievements (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -257,7 +330,7 @@ def create_table():
             UNIQUE(user_id, achievement_key)
         )
     ''')
-    
+
     # Goal Tracking
     db.execute('''
         CREATE TABLE IF NOT EXISTS user_goals (
@@ -274,7 +347,7 @@ def create_table():
             updated_at TEXT NOT NULL
         )
     ''')
-    
+
     # Goal Milestones
     db.execute('''
         CREATE TABLE IF NOT EXISTS goal_milestones (
@@ -288,7 +361,7 @@ def create_table():
             FOREIGN KEY(goal_id) REFERENCES user_goals(id)
         )
     ''')
-    
+
     # Subscription Management
     db.execute('''
         CREATE TABLE IF NOT EXISTS subscriptions (
@@ -306,7 +379,7 @@ def create_table():
             updated_at TEXT NOT NULL
         )
     ''')
-    
+
     # Email Notification Queue
     db.execute('''
         CREATE TABLE IF NOT EXISTS notification_queue (
@@ -320,8 +393,8 @@ def create_table():
             created_at TEXT DEFAULT CURRENT_TIMESTAMP
         )
     ''')
-    
-    # Career Timeline - Track progression over time
+
+    # Career Timeline
     db.execute('''
         CREATE TABLE IF NOT EXISTS career_timeline (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -336,7 +409,7 @@ def create_table():
             updated_at TEXT NOT NULL
         )
     ''')
-    
+
     # Resume Health System
     db.execute('''
         CREATE TABLE IF NOT EXISTS resume_health (
@@ -353,7 +426,7 @@ def create_table():
             updated_at TEXT NOT NULL
         )
     ''')
-    
+
     # Resume Section Analysis
     db.execute('''
         CREATE TABLE IF NOT EXISTS resume_sections (
@@ -368,7 +441,7 @@ def create_table():
             UNIQUE(user_id, section_name)
         )
     ''')
-    
+
     # Skill Gap Intelligence
     db.execute('''
         CREATE TABLE IF NOT EXISTS skill_gap_analysis (
@@ -380,11 +453,12 @@ def create_table():
             priority_gaps TEXT,
             learning_resources TEXT,
             estimated_learning_weeks INTEGER,
+            target_role TEXT,
             created_at TEXT NOT NULL,
             updated_at TEXT NOT NULL
         )
     ''')
-    
+
     # Career Confidence Index
     db.execute('''
         CREATE TABLE IF NOT EXISTS confidence_index (
@@ -399,7 +473,7 @@ def create_table():
             created_at TEXT NOT NULL
         )
     ''')
-    
+
     # Weekly Check-ins
     db.execute('''
         CREATE TABLE IF NOT EXISTS weekly_checkins (
@@ -417,7 +491,7 @@ def create_table():
             UNIQUE(user_id, week_start_date)
         )
     ''')
-    
+
     # Decision Support Context
     db.execute('''
         CREATE TABLE IF NOT EXISTS decision_support (
@@ -431,8 +505,8 @@ def create_table():
             created_at TEXT NOT NULL
         )
     ''')
-    
-    # Career Milestones & Achievements
+
+    # Career Milestones
     db.execute('''
         CREATE TABLE IF NOT EXISTS career_milestones (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -447,8 +521,8 @@ def create_table():
             updated_at TEXT NOT NULL
         )
     ''')
-    
-    # Application Recommendations
+
+    # Application Readiness
     db.execute('''
         CREATE TABLE IF NOT EXISTS application_readiness (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -463,7 +537,7 @@ def create_table():
             created_at TEXT NOT NULL
         )
     ''')
-    
+
     # GDPR Consent Log
     db.execute('''
         CREATE TABLE IF NOT EXISTS gdpr_consent_log (
@@ -472,10 +546,11 @@ def create_table():
             consent_type TEXT NOT NULL,
             version TEXT,
             agreed_at TEXT,
-            created_at TEXT DEFAULT CURRENT_TIMESTAMP
+            created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+            UNIQUE(user_id, consent_type)
         )
     ''')
-    
+
     # Security Audit Log
     db.execute('''
         CREATE TABLE IF NOT EXISTS security_audit_log (
@@ -486,8 +561,19 @@ def create_table():
             timestamp TEXT NOT NULL
         )
     ''')
-    
-    # Student Profile - Initial discovery & intake
+
+    # Accessibility Usage Log
+    db.execute('''
+        CREATE TABLE IF NOT EXISTS accessibility_usage (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            user_id TEXT NOT NULL,
+            feature_used TEXT NOT NULL,
+            assistive_tech TEXT,
+            timestamp TEXT NOT NULL
+        )
+    ''')
+
+    # Student Profile
     db.execute('''
         CREATE TABLE IF NOT EXISTS student_profiles (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -505,8 +591,8 @@ def create_table():
             updated_at TEXT NOT NULL
         )
     ''')
-    
-    # Learning Paths - Structured, prioritized learning directions
+
+    # Learning Paths
     db.execute('''
         CREATE TABLE IF NOT EXISTS learning_paths (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -527,8 +613,8 @@ def create_table():
             UNIQUE(user_id, skill_area)
         )
     ''')
-    
-    # Resume Evolution Plans - How their resume should grow
+
+    # Resume Evolution Plans
     db.execute('''
         CREATE TABLE IF NOT EXISTS resume_evolution_plans (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -550,8 +636,8 @@ def create_table():
             updated_at TEXT NOT NULL
         )
     ''')
-    
-    # Action Plans - What to do today/week/month
+
+    # Action Plans
     db.execute('''
         CREATE TABLE IF NOT EXISTS action_plans (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -564,12 +650,16 @@ def create_table():
             target_date TEXT,
             status TEXT DEFAULT 'pending',
             completed_date TEXT,
+            xp_reward INTEGER DEFAULT 50,
+            description TEXT,
+            order_num INTEGER DEFAULT 0,
+            completed_at TEXT,
             created_at TEXT NOT NULL,
             updated_at TEXT NOT NULL
         )
     ''')
-    
-    # Guidance Sessions - Track student interactions with guidance
+
+    # Guidance Sessions
     db.execute('''
         CREATE TABLE IF NOT EXISTS guidance_sessions (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -582,24 +672,8 @@ def create_table():
             updated_at TEXT NOT NULL
         )
     ''')
-    
-    # Indexes for performance (wrapped in try-except for migration safety)
-    indexes = [
-        'CREATE INDEX IF NOT EXISTS idx_submissions_user_id ON submissions(user_id)',
-        'CREATE INDEX IF NOT EXISTS idx_submissions_created_at ON submissions(created_at)',
-        'CREATE INDEX IF NOT EXISTS idx_chat_history_user_id ON chat_history(user_id, created_at)',
-        'CREATE INDEX IF NOT EXISTS idx_users_email ON users(email)',
-        'CREATE INDEX IF NOT EXISTS idx_usage_daily_user_date ON usage_tracking_daily(user_id, date)',
-        'CREATE INDEX IF NOT EXISTS idx_usage_monthly_user_month ON usage_tracking_monthly(user_id, year_month)'
-    ]
-    
-    for idx in indexes:
-        try:
-            db.execute(idx)
-        except:
-            pass  # Index might already exist
 
-    # Unified User Profile - Onboarding & Progress Data
+    # Unified User Profile
     db.execute('''
         CREATE TABLE IF NOT EXISTS user_profiles (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -615,7 +689,7 @@ def create_table():
         )
     ''')
 
-    # User Roadmap - Generated learning roadmap items
+    # User Roadmap
     db.execute('''
         CREATE TABLE IF NOT EXISTS user_roadmap (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -629,7 +703,7 @@ def create_table():
         )
     ''')
 
-    # User Insights - Generated career insights
+    # User Insights
     db.execute('''
         CREATE TABLE IF NOT EXISTS user_insights (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -642,7 +716,7 @@ def create_table():
         )
     ''')
 
-    # Data Sync Log - Tracks synchronisation runs
+    # Data Sync Log
     db.execute('''
         CREATE TABLE IF NOT EXISTS data_sync_log (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -653,48 +727,72 @@ def create_table():
         )
     ''')
 
-    # ── Phase 4 migrations: add columns that may not exist in older DBs ──────
+    # Safe column migrations for existing databases
     _safe_alters = [
+        "ALTER TABLE submissions ADD COLUMN user_id TEXT",
+        "ALTER TABLE users ADD COLUMN bio TEXT DEFAULT ''",
+        "ALTER TABLE users ADD COLUMN career_interest TEXT DEFAULT ''",
+        "ALTER TABLE users ADD COLUMN experience_level TEXT DEFAULT 'beginner'",
         "ALTER TABLE confidence_index ADD COLUMN updated_at TEXT",
         "ALTER TABLE skill_gap_analysis ADD COLUMN target_role TEXT",
         "ALTER TABLE resume_health ADD COLUMN created_at TEXT",
-        # action_plans columns expected by data_sync.py
+        "ALTER TABLE resume_health ADD COLUMN content_completeness INTEGER",
         "ALTER TABLE action_plans ADD COLUMN xp_reward INTEGER DEFAULT 50",
         "ALTER TABLE action_plans ADD COLUMN description TEXT",
         "ALTER TABLE action_plans ADD COLUMN order_num INTEGER DEFAULT 0",
         "ALTER TABLE action_plans ADD COLUMN completed_at TEXT",
+        "ALTER TABLE task_completion ADD COLUMN task_key TEXT",
     ]
     for _stmt in _safe_alters:
         try:
             db.execute(_stmt)
         except Exception:
-            pass  # Column already exists — safe to ignore
+            pass
 
-    # Initialize tier configurations if not exist
+    # Helpful indexes
+    indexes = [
+        'CREATE INDEX IF NOT EXISTS idx_submissions_user_id ON submissions(user_id)',
+        'CREATE INDEX IF NOT EXISTS idx_submissions_created_at ON submissions(created_at)',
+        'CREATE INDEX IF NOT EXISTS idx_chat_history_user_id ON chat_history(user_id, created_at)',
+        'CREATE INDEX IF NOT EXISTS idx_users_email ON users(email)',
+        'CREATE INDEX IF NOT EXISTS idx_usage_daily_user_date ON usage_tracking_daily(user_id, date)',
+        'CREATE INDEX IF NOT EXISTS idx_usage_monthly_user_month ON usage_tracking_monthly(user_id, year_month)',
+        'CREATE INDEX IF NOT EXISTS idx_activity_log_user_date ON activity_log(user_id, created_at)',
+        'CREATE INDEX IF NOT EXISTS idx_quick_analyses_user_id ON quick_analyses(user_id, created_at)',
+        'CREATE INDEX IF NOT EXISTS idx_resume_drafts_user_id ON resume_drafts(user_id, updated_at)',
+    ]
+    for idx in indexes:
+        try:
+            db.execute(idx)
+        except Exception:
+            pass
+
+    # Seed unified tier configurations
     try:
         db.execute('''INSERT OR IGNORE INTO tier_config (tier, career_analyses_limit, resume_uploads_limit, chatbot_messages_limit, features_json, description, price_monthly)
-                     VALUES ('free', 5, 2, 20, ?, 'Free tier - limited usage', 0.0)''',
-                  (json.dumps({'resume_parser': False, 'premium_insights': False, 'export': False}),))
-        
+                     VALUES ('free', 10, 5, 50, ?, 'Explorer — Free tier for core diagnostics and planning', 0.0)''',
+                  (json.dumps({'resume_parser': True, 'premium_insights': False, 'export': True}),))
         db.execute('''INSERT OR IGNORE INTO tier_config (tier, career_analyses_limit, resume_uploads_limit, chatbot_messages_limit, features_json, description, price_monthly)
-                     VALUES ('pro', 50, 20, 500, ?, 'Pro tier - unlimited usage', 9.99)''',
+                     VALUES ('pro', 200, 100, 1000, ?, 'Builder — Full resume lab, builder exports, and full roadmaps', 12.0)''',
                   (json.dumps({'resume_parser': True, 'premium_insights': True, 'export': True}),))
-    except:
+        db.execute('''INSERT OR IGNORE INTO tier_config (tier, career_analyses_limit, resume_uploads_limit, chatbot_messages_limit, features_json, description, price_monthly)
+                     VALUES ('business', 999999, 999999, 999999, ?, 'Mentor — Coaching, structured reviews, and team support', 29.0)''',
+                  (json.dumps({'resume_parser': True, 'premium_insights': True, 'export': True, 'team_management': True}),))
+    except Exception:
         pass
-    
+
     db.commit()
-    print("Database schema initialized")
 
 
-def insert_submission(user_id, name, email, interest, level, known_skills, 
-                     recommendation, readiness_score, confidence_score,
-                     recommended_role_tier, strengths, gaps, 
-                     resume_file_path=None, resume_parsed_skills=None,
-                     profile_image_path=None):
-    """Insert a new submission with all enhanced fields."""
+def insert_submission(user_id, name, email, interest, level, known_skills,
+                      recommendation, readiness_score, confidence_score,
+                      recommended_role_tier, strengths, gaps,
+                      resume_file_path=None, resume_parsed_skills=None,
+                      profile_image_path=None):
+    """Insert a new career submission."""
     db = get_db()
     now = datetime.utcnow().isoformat()
-    
+    uid = str(user_id) if user_id is not None else 'guest'
     try:
         cursor = db.execute(
             '''INSERT INTO submissions 
@@ -702,7 +800,7 @@ def insert_submission(user_id, name, email, interest, level, known_skills,
              readiness_score, confidence_score, recommended_role_tier, strengths, gaps,
              resume_file_path, resume_parsed_skills, profile_image_path, created_at, updated_at)
             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)''',
-            (user_id, name, email, interest, level, known_skills, recommendation,
+            (uid, name, email, interest, level, known_skills, recommendation,
              readiness_score, confidence_score, recommended_role_tier,
              json.dumps(strengths) if strengths else None,
              json.dumps(gaps) if gaps else None,
@@ -716,6 +814,7 @@ def insert_submission(user_id, name, email, interest, level, known_skills,
         print(f"Insert error: {e}")
         return None
 
+
 def get_user_submissions(user_id, limit=50, offset=0):
     """Retrieve user's past submissions."""
     db = get_db()
@@ -724,40 +823,36 @@ def get_user_submissions(user_id, limit=50, offset=0):
            WHERE user_id = ? 
            ORDER BY created_at DESC 
            LIMIT ? OFFSET ?''',
-        (user_id, limit, offset)
+        (str(user_id), limit, offset)
     )
-    
-    # Convert rows to dictionaries
     cols = [description[0] for description in cursor.description]
-    submissions = [dict(zip(cols, row)) for row in cursor.fetchall()]
-    
-    return submissions
+    return [dict(zip(cols, row)) for row in cursor.fetchall()]
+
 
 def get_dashboard_analytics():
     """Get analytics for admin dashboard."""
     db = get_db()
-    
     total_submissions = db.execute('SELECT COUNT(*) FROM submissions').fetchone()[0]
-    
-    roles_distribution = db.execute(
-        '''SELECT recommendation, COUNT(*) as count 
-           FROM submissions 
-           GROUP BY recommendation 
-           ORDER BY count DESC'''
-    ).fetchall()
-    
+    roles_distribution = [
+        dict(r) for r in db.execute(
+            '''SELECT recommendation, COUNT(*) as count 
+               FROM submissions 
+               GROUP BY recommendation 
+               ORDER BY count DESC'''
+        ).fetchall()
+    ]
     avg_readiness = db.execute(
         'SELECT AVG(readiness_score) FROM submissions'
     ).fetchone()[0] or 0
-    
-    top_skills_gaps = db.execute(
-        '''SELECT gaps, COUNT(*) as count 
-           FROM submissions 
-           WHERE gaps IS NOT NULL 
-           GROUP BY gaps 
-           LIMIT 10'''
-    ).fetchall()
-    
+    top_skills_gaps = [
+        dict(r) for r in db.execute(
+            '''SELECT gaps, COUNT(*) as count 
+               FROM submissions 
+               WHERE gaps IS NOT NULL 
+               GROUP BY gaps 
+               LIMIT 10'''
+        ).fetchall()
+    ]
     return {
         'total_submissions': total_submissions,
         'roles_distribution': roles_distribution,
@@ -765,76 +860,67 @@ def get_dashboard_analytics():
         'top_skills_gaps': top_skills_gaps
     }
 
+
 def insert_chat_message(user_id, session_id, message, response=None, context=None):
     """Insert chat message into history."""
     db = get_db()
     now = datetime.utcnow().isoformat()
-    
     db.execute(
         '''INSERT INTO chat_history (user_id, session_id, message, response, context, created_at)
            VALUES (?, ?, ?, ?, ?, ?)''',
-        (user_id, session_id, message, response, 
+        (str(user_id), session_id, message, response,
          json.dumps(context) if context else None, now)
     )
     db.commit()
 
+
 def get_chat_history(user_id, session_id, limit=20):
-    """Retrieve chat history for a session."""
+    """Retrieve chat history for a session in chronological order."""
     db = get_db()
-    messages = db.execute(
+    rows = db.execute(
         '''SELECT * FROM chat_history 
-           WHERE user_id = ? AND session_id = ?
-           ORDER BY created_at DESC 
+           WHERE user_id = ? AND session_id = ? 
+           ORDER BY created_at DESC, id DESC 
            LIMIT ?''',
-        (user_id, session_id, limit)
+        (str(user_id), session_id, limit)
     ).fetchall()
-    return messages
+    return list(reversed(rows))
+
 
 def track_chatbot_analytics(user_id, message_type, metadata=None):
-    """Track analytics for the chatbot."""
+    """Track analytics for the advisor."""
     db = get_db()
     now = datetime.utcnow().isoformat()
-    
     db.execute(
         '''INSERT INTO chatbot_analytics (user_id, message_type, metadata, created_at)
            VALUES (?, ?, ?, ?)''',
-        (user_id, message_type, 
+        (str(user_id), message_type,
          json.dumps(metadata) if metadata else None, now)
     )
     db.commit()
 
+
 def get_chatbot_insights():
-    """Get insights for admin dashboard about chatbot usage."""
+    """Get insights for admin dashboard about advisor usage."""
     db = get_db()
-    
-    total_messages = db.execute(
-        'SELECT COUNT(*) FROM chatbot_analytics'
-    ).fetchone()[0]
-    
-    message_types = db.execute(
-        '''SELECT message_type, COUNT(*) as count 
-           FROM chatbot_analytics 
-           GROUP BY message_type'''
-    ).fetchall()
-    
-    recent_activity = db.execute(
-        '''SELECT user_id, message_type, created_at 
-           FROM chatbot_analytics 
-           ORDER BY created_at DESC 
-           LIMIT 20'''
-    ).fetchall()
-    
+    total_messages = db.execute('SELECT COUNT(*) FROM chatbot_analytics').fetchone()[0]
+    message_types = [dict(r) for r in db.execute(
+        'SELECT message_type, COUNT(*) as count FROM chatbot_analytics GROUP BY message_type'
+    ).fetchall()]
+    recent_activity = [dict(r) for r in db.execute(
+        'SELECT user_id, message_type, created_at FROM chatbot_analytics ORDER BY created_at DESC LIMIT 20'
+    ).fetchall()]
     return {
         'total_messages': total_messages,
         'message_types': message_types,
         'recent_activity': recent_activity
     }
 
+
 def fetch_all_logs(limit=100):
-    """Fetch all activity logs from the database."""
+    """Fetch recent submissions for admin dashboard."""
     db = get_db()
     try:
-        # Get recent submissions (activity logs)
         logs = db.execute(
             '''SELECT id, name, interest, level, recommendation, created_at 
                FROM submissions 
@@ -842,10 +928,10 @@ def fetch_all_logs(limit=100):
                LIMIT ?''',
             (limit,)
         ).fetchall()
-        return logs if logs else []
-    except Exception as e:
-        print(f"Error fetching logs: {e}")
+        return [dict(r) for r in logs]
+    except Exception:
         return []
+
 
 def get_database_stats():
     """Get database statistics for admin dashboard."""
@@ -854,38 +940,31 @@ def get_database_stats():
         total_users = db.execute('SELECT COUNT(*) FROM users').fetchone()[0]
         total_submissions = db.execute('SELECT COUNT(*) FROM submissions').fetchone()[0]
         total_messages = db.execute('SELECT COUNT(*) FROM chatbot_analytics').fetchone()[0]
-        
-        # Stats by interest
-        by_interest = db.execute(
-            '''SELECT interest, COUNT(*) as count 
-               FROM submissions 
-               GROUP BY interest 
-               ORDER BY count DESC 
-               LIMIT 10'''
-        ).fetchall()
-        
-        # Stats by level
-        by_level = db.execute(
-            '''SELECT level, COUNT(*) as count 
-               FROM submissions 
-               GROUP BY level 
-               ORDER BY count DESC'''
-        ).fetchall()
-        
+        total_contacts = db.execute('SELECT COUNT(*) FROM contact_messages').fetchone()[0]
+        by_interest = [
+            dict(row) for row in db.execute(
+                'SELECT interest, COUNT(*) as count FROM submissions GROUP BY interest ORDER BY count DESC LIMIT 10'
+            ).fetchall()
+        ]
+        by_level = [
+            dict(row) for row in db.execute(
+                'SELECT level, COUNT(*) as count FROM submissions GROUP BY level ORDER BY count DESC'
+            ).fetchall()
+        ]
         return {
             'total_users': total_users,
             'total_submissions': total_submissions,
             'total_messages': total_messages,
-            'by_interest': [dict(row) for row in by_interest],
-            'by_level': [dict(row) for row in by_level]
+            'total_contacts': total_contacts,
+            'by_interest': by_interest,
+            'by_level': by_level
         }
-    except Exception as e:
-        print(f"Error getting database stats: {e}")
+    except Exception:
         return {
             'total_users': 0,
             'total_submissions': 0,
             'total_messages': 0,
+            'total_contacts': 0,
             'by_interest': [],
             'by_level': []
         }
-

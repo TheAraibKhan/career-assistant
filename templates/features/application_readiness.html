@@ -1,0 +1,64 @@
+{% extends 'workspace_base.html' %}
+
+{% block title %}Job Application Readiness — Career Assistant{% endblock %}
+{% block topbar_title %}Job Match Checker{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1>Job Match Checker</h1>
+    <p>Paste a real job description to measure how closely your current skills and resume align before submitting an application.</p>
+  </div>
+</div>
+
+<div class="grid-sidebar-right">
+  <div class="card">
+    <div class="card-header">
+      <h2 class="card-title">Check Role &amp; Job Description Fit</h2>
+    </div>
+    <form method="POST" action="{{ url_for('features.application_readiness') }}">
+      <div class="form-group">
+        <label class="form-label" for="target_role">Role title</label>
+        <input type="text" id="target_role" name="target_role" class="form-input" value="{{ result.target_role if result else active_role.title }}" required>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="job_description">Paste job description (optional but recommended)</label>
+        <textarea id="job_description" name="job_description" class="form-textarea" style="min-height:170px;" placeholder="Paste requirements, qualifications, and tech stack from the job posting..."></textarea>
+        <div class="form-hint">We compare keywords in this job description directly against your saved profile and resume skills.</div>
+      </div>
+      <button type="submit" class="btn btn-primary">Calculate match score</button>
+    </form>
+  </div>
+
+  <div class="card">
+    <div class="card-header">
+      <h2 class="card-title">Latest Match Assessment</h2>
+    </div>
+    {% if result %}
+      <div style="text-align:center;padding:10px 0 14px;">
+        <div class="tabular" style="font-size:2.6rem;font-weight:700;color:var(--accent);">{{ result.match_score }}%</div>
+        <div style="font-size:0.86rem;color:var(--ink-secondary);">Match for {{ result.target_role }}</div>
+        <span class="badge badge-accent tabular" style="margin-top:6px;">Estimated shortlist readiness: {{ result.estimated_success_rate }}%</span>
+      </div>
+      <div class="alert alert-info" style="display:block;font-size:0.86rem;">{{ result.recommendation }}</div>
+      {% if result.strengths %}
+        <div style="margin-top:12px;">
+          <div class="form-label">Matched skills</div>
+          <div class="tag-list">{% for s in result.strengths %}<span class="tag tag-matched">{{ s }}</span>{% endfor %}</div>
+        </div>
+      {% endif %}
+      {% if result.improvement_areas %}
+        <div style="margin-top:12px;">
+          <div class="form-label">Missing requirements</div>
+          <div class="tag-list">{% for s in result.improvement_areas %}<span class="tag tag-missing">{{ s }}</span>{% endfor %}</div>
+        </div>
+      {% endif %}
+      <div style="margin-top:16px;">
+        <a href="{{ url_for('resume_builder.builder') }}" class="btn btn-secondary btn-sm btn-block">Tailor resume in Builder</a>
+      </div>
+    {% else %}
+      <p style="font-size:0.88rem;margin:0;">Submit a job description on the left to get a concrete readiness score and missing keyword list.</p>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

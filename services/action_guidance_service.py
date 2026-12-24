@@ -298,70 +298,84 @@ class ActionGuidanceService:
     
     @staticmethod
     def _save_action_plan(user_id, actions):
-        """Save action plan to database."""
+        """Save action plan to database while preserving completed action history."""
         db = get_db()
+        uid = str(user_id)
         now = datetime.utcnow().isoformat()
-        
+
         try:
-            # Clear existing action plans
-            db.execute('DELETE FROM action_plans WHERE user_id = ?', (user_id,))
-            
+            # Remember already-completed action titles so regenerating never wipes completions
+            completed_titles = {
+                r['action_title']: r['completed_date']
+                for r in db.execute(
+                    "SELECT action_title, completed_date FROM action_plans WHERE user_id = ? AND status = 'completed'",
+                    (uid,)
+                ).fetchall()
+            }
+
+            db.execute("DELETE FROM action_plans WHERE user_id = ? AND status != 'completed'", (uid,))
+
+            def _status_and_date(title):
+                if title in completed_titles:
+                    return 'completed', completed_titles[title]
+                return 'pending', None
+
             # Today's actions
             for action in actions.get('today', []):
+                title = action.get('action')
+                if not title:
+                    continue
+                status, comp_date = _status_and_date(title)
                 db.execute('''
                     INSERT INTO action_plans
                     (user_id, action_category, action_title, action_description,
-                     time_commitment, priority, created_at, updated_at)
-                    VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                     time_commitment, priority, status, completed_date, xp_reward, created_at, updated_at)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, 50, ?, ?)
                 ''', (
-                    user_id,
-                    'Today',
-                    action.get('action'),
-                    action.get('description'),
+                    uid, 'Today', title, action.get('description'),
                     action.get('time_needed'),
                     'high' if action.get('is_critical') else 'medium',
-                    now,
-                    now
+                    status, comp_date, now, now
                 ))
-            
+
             # This week
             for action in actions.get('this_week', []):
+                title = action.get('action')
+                if not title:
+                    continue
+                status, comp_date = _status_and_date(title)
                 db.execute('''
                     INSERT INTO action_plans
                     (user_id, action_category, action_title, action_description,
-                     time_commitment, priority, target_date, created_at, updated_at)
-                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                     time_commitment, priority, target_date, status, completed_date, xp_reward, created_at, updated_at)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 75, ?, ?)
                 ''', (
-                    user_id,
-                    'This Week',
-                    action.get('action'),
-                    action.get('description'),
+                    uid, 'This Week', title, action.get('description'),
                     action.get('time_needed'),
                     'high' if action.get('is_critical') else 'medium',
                     (datetime.utcnow() + timedelta(days=7)).strftime('%Y-%m-%d'),
-                    now,
-                    now
+                    status, comp_date, now, now
                 ))
-            
+
             # This month
             for action in actions.get('this_month', []):
+                title = action.get('action')
+                if not title:
+                    continue
+                status, comp_date = _status_and_date(title)
                 db.execute('''
                     INSERT INTO action_plans
                     (user_id, action_category, action_title, action_description,
-                     time_commitment, priority, target_date, created_at, updated_at)
-                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                     time_commitment, priority, target_date, status, completed_date, xp_reward, created_at, updated_at)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 100, ?, ?)
                 ''', (
-                    user_id,
-                    'This Month',
-                    action.get('action'),
-                    action.get('description'),
+                    uid, 'This Month', title, action.get('description'),
                     action.get('time_needed'),
                     'high' if action.get('is_critical') else 'medium',
                     (datetime.utcnow() + timedelta(days=30)).strftime('%Y-%m-%d'),
-                    now,
-                    now
+                    status, comp_date, now, now
                 ))
-            
+
             db.commit()
         except Exception as e:
             print(f"Error saving action plan: {e}")
@@ -371,12 +385,15 @@ class ActionGuidanceService:
     def get_action_plan(user_id):
         """Retrieve action plan for user."""
         db = get_db()
+        uid = str(user_id)
         try:
             actions = db.execute(
                 '''SELECT * FROM action_plans 
                    WHERE user_id = ? 
-                   ORDER BY action_category, priority DESC, action_title''',
-                (user_id,)
+                   ORDER BY CASE action_category WHEN 'Today' THEN 1 WHEN 'This Week' THEN 2 ELSE 3 END,
+                            CASE status WHEN 'pending' THEN 0 ELSE 1 END,
+                            CASE priority WHEN 'high' THEN 0 ELSE 1 END''',
+                (uid,)
             ).fetchall()
             
             if actions:
@@ -390,11 +407,14 @@ class ActionGuidanceService:
                     item = {
                         'id': action['id'],
                         'title': action['action_title'],
-                        'description': action['action_description'],
+                        'action': action['action_title'],
+                        'description': action['action_description'] or action['description'] or '',
                         'time': action['time_commitment'],
                         'priority': action['priority'],
                         'status': action['status'],
-                        'target_date': action['target_date']
+                        'completed': action['status'] == 'completed',
+                        'target_date': action['target_date'],
+                        'xp_reward': action['xp_reward'] or 50,
                     }
                     
                     if action['action_category'] == 'Today':
@@ -406,23 +426,24 @@ class ActionGuidanceService:
                 
                 return plan
             return None
-        except:
+        except Exception:
             return None
     
     @staticmethod
     def mark_action_complete(user_id, action_id):
-        """Mark an action as completed."""
+        """Mark an action as completed (idempotent)."""
         db = get_db()
+        uid = str(user_id)
         now = datetime.utcnow().isoformat()
         
         try:
-            db.execute('''
+            cur = db.execute('''
                 UPDATE action_plans
                 SET status = 'completed', completed_date = ?, updated_at = ?
-                WHERE id = ? AND user_id = ?
-            ''', (now, now, action_id, user_id))
-            
+                WHERE id = ? AND user_id = ? AND status != 'completed'
+            ''', (now, now, action_id, uid))
             db.commit()
-            return True
-        except:
+            return cur.rowcount > 0
+        except Exception:
+            db.rollback()
             return False

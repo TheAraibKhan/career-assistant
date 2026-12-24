@@ -1,326 +1,236 @@
-<!doctype html>
-<html lang="en" class="dark">
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width,initial-scale=1.0" />
-    <title>Your Profile — CareerAssist</title>
-    <meta
-      name="description"
-      content="Manage your CareerAssist profile and preferences."
-    />
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link
-      href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&family=Poppins:wght@400;500;600;700;800;900&display=swap"
-      rel="stylesheet"
-    />
-    <script src="https://cdn.tailwindcss.com"></script>
-    <style>
-      body {
-        font-family: "Inter", system-ui, sans-serif;
-        background: #0a0a1a;
-        color: #f0f0f8;
-      }
-      .font-display {
-        font-family: "Poppins", "Inter", system-ui, sans-serif;
-      }
-      .text-gradient {
-        background: linear-gradient(
-          135deg,
-          #8b5cf6 0%,
-          #3b82f6 50%,
-          #06b6d4 100%
-        );
-        -webkit-background-clip: text;
-        -webkit-text-fill-color: transparent;
-        background-clip: text;
-      }
-      .text-gradient-accent {
-        background: linear-gradient(135deg, #ec4899, #8b5cf6);
-        -webkit-background-clip: text;
-        -webkit-text-fill-color: transparent;
-        background-clip: text;
-      }
-      .glass {
-        background: rgba(255, 255, 255, 0.03);
-        backdrop-filter: blur(12px);
-        -webkit-backdrop-filter: blur(12px);
-        border: 1px solid rgba(255, 255, 255, 0.06);
-      }
-      .orb {
-        position: fixed;
-        border-radius: 50%;
-        filter: blur(100px);
-        pointer-events: none;
-        z-index: 0;
-      }
-    </style>
-  </head>
-  <body class="overflow-x-hidden">
-    <!-- BG Orbs -->
-    <div class="orb w-96 h-96 bg-purple-600/15 -top-48 -left-24"></div>
-    <div class="orb w-80 h-80 bg-blue-600/10 -bottom-32 -right-24"></div>
+{% extends 'workspace_base.html' %}
+{% from 'partials/icons.html' import icon %}
 
-    <!-- Navbar -->
-    <nav
-      class="fixed top-0 left-0 right-0 z-50 px-6 lg:px-10 py-3 flex justify-between items-center"
-      style="
-        background: rgba(10, 10, 26, 0.7);
-        backdrop-filter: blur(20px);
-        -webkit-backdrop-filter: blur(20px);
-        border-bottom: 1px solid rgba(255, 255, 255, 0.04);
-      "
-    >
-      <a href="/" class="flex items-center gap-2.5 no-underline group">
-        <svg
-          class="w-6 h-6 group-hover:scale-110 transition-transform duration-300"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="url(#navLg)"
-          stroke-width="2"
-          stroke-linecap="round"
-          stroke-linejoin="round"
-        >
-          <defs>
-            <linearGradient id="navLg" x1="0%" y1="0%" x2="100%" y2="100%">
-              <stop offset="0%" stop-color="#8b5cf6" />
-              <stop offset="100%" stop-color="#3b82f6" />
-            </linearGradient>
-          </defs>
-          <circle cx="12" cy="12" r="10" />
-          <circle cx="12" cy="12" r="6" />
-          <circle cx="12" cy="12" r="2" fill="url(#navLg)" />
-        </svg>
-        <div>
-          <span class="font-display font-extrabold text-lg text-gradient"
-            >CareerAssist</span
-          >
-        </div>
-      </a>
-      <div class="flex items-center gap-2.5">
-        <a
-          href="/app"
-          class="px-4 py-2 text-sm font-semibold text-gray-400 border border-white/[0.08] rounded-full hover:text-white hover:border-purple-500/40 hover:bg-purple-500/[0.04] transition-all"
-          >Dashboard</a
-        >
-        <a
-          href="{{ url_for('auth.logout') }}"
-          class="px-4 py-2 text-sm font-semibold text-red-400 border border-white/[0.08] rounded-full hover:text-red-300 hover:border-red-500/40 hover:bg-red-500/[0.04] transition-all"
-          >Logout</a
-        >
+{% block title %}Account & Settings — Career Assistant{% endblock %}
+{% block topbar_title %}Account &amp; Settings{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1>Account &amp; Settings</h1>
+    <p>Update your profile, manage workspace preferences, switch plans, or export/delete your personal data.</p>
+  </div>
+  <div class="page-actions">
+    <a href="{{ url_for('career_ai.dashboard') }}" class="btn btn-secondary btn-sm">Back to Dashboard</a>
+  </div>
+</div>
+
+<div class="grid-sidebar-right">
+  <div style="display:flex;flex-direction:column;gap:20px;">
+    <!-- Profile Form -->
+    <div class="card">
+      <div class="card-header">
+        <h2 class="card-title">Personal &amp; Career Profile</h2>
+        <span class="badge badge-accent">{{ user.tier|capitalize }} plan</span>
       </div>
-    </nav>
-
-    <div class="relative z-10 min-h-screen pt-24 pb-16">
-      <div class="max-w-2xl mx-auto px-6 lg:px-8">
-        <!-- Back Link -->
-        <a
-          href="/app"
-          class="inline-flex items-center gap-2 text-purple-400 hover:text-purple-300 font-semibold text-sm mb-8 transition-colors"
-        >
-          <svg
-            width="16"
-            height="16"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="2"
-          >
-            <polyline points="15 18 9 12 15 6"></polyline>
-          </svg>
-          Back to Dashboard
-        </a>
-
-        <!-- Avatar Card -->
-        <div
-          class="relative rounded-2xl overflow-hidden mb-8 p-8 text-center"
-          style="
-            background: linear-gradient(
-              135deg,
-              rgba(139, 92, 246, 0.2),
-              rgba(59, 130, 246, 0.15)
-            );
-            border: 1px solid rgba(139, 92, 246, 0.2);
-          "
-        >
-          <div
-            class="inline-flex items-center justify-center w-20 h-20 rounded-full border-2 border-purple-400/40 text-4xl font-bold text-white mb-4"
-          >
-            {{ user.full_name[:1].upper() if user.full_name else 'U' }}
+      <form method="POST" action="{{ url_for('auth.profile') }}" enctype="multipart/form-data">
+        <input type="hidden" name="action" value="update_profile">
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label" for="full_name">Full name</label>
+            <input type="text" id="full_name" name="full_name" class="form-input" required minlength="2" value="{{ user.full_name or '' }}">
           </div>
-          <h1 class="text-2xl font-bold text-white mb-2">
-            {{ user.full_name or 'Your Profile' }}
-          </h1>
-          <p class="text-gray-400">
-            Keep this accurate — it helps CareerAssist give you the most
-            relevant guidance.
-          </p>
-        </div>
-
-        <!-- Alerts -->
-        {% if success %}
-        <div
-          class="mb-6 p-4 rounded-lg border border-green-500/30 bg-green-500/10 text-green-400 text-sm"
-        >
-          ✓ Profile updated successfully!
-        </div>
-        {% endif %} {% if error %}
-        <div
-          class="mb-6 p-4 rounded-lg border border-red-500/30 bg-red-500/10 text-red-400 text-sm"
-        >
-          {{ error }}
-        </div>
-        {% endif %}
-
-        <!-- Form Card -->
-        <div class="glass rounded-2xl p-8 mb-8">
-          <div
-            class="text-xs font-bold text-purple-400 uppercase tracking-wider mb-2"
-          >
-            Account Details
+          <div class="form-group">
+            <label class="form-label" for="email">Email address</label>
+            <input type="email" id="email" class="form-input" value="{{ user.email }}" disabled>
           </div>
-          <h2 class="text-xl font-bold text-white mb-2">Your Information</h2>
-          <p class="text-gray-400 text-sm mb-6">
-            Update your name, career interest, and experience level. Your email
-            can't be changed.
-          </p>
-
-          <form method="POST" class="space-y-6">
-            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div>
-                <label class="block text-sm font-semibold text-gray-300 mb-2"
-                  >Full Name</label
-                >
-                <input
-                  type="text"
-                  id="full_name"
-                  name="full_name"
-                  value="{{ user.full_name or '' }}"
-                  placeholder="Your full name"
-                  class="w-full px-4 py-3 rounded-lg border border-white/10 bg-white/5 text-white placeholder-gray-500 focus:border-purple-500/50 focus:bg-white/10 outline-none transition-all"
-                />
-              </div>
-              <div>
-                <label class="block text-sm font-semibold text-gray-300 mb-2"
-                  >Email Address</label
-                >
-                <input
-                  type="email"
-                  id="email"
-                  name="email"
-                  value="{{ user.email or '' }}"
-                  disabled
-                  class="w-full px-4 py-3 rounded-lg border border-white/10 bg-white/5 text-gray-500 opacity-60 cursor-not-allowed outline-none"
-                />
-              </div>
-            </div>
-
-            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div>
-                <label class="block text-sm font-semibold text-gray-300 mb-2"
-                  >Career Interest</label
-                >
-                <input
-                  type="text"
-                  id="career_interest"
-                  name="career_interest"
-                  placeholder="e.g., Data Science, Product Management"
-                  class="w-full px-4 py-3 rounded-lg border border-white/10 bg-white/5 text-white placeholder-gray-500 focus:border-purple-500/50 focus:bg-white/10 outline-none transition-all"
-                />
-              </div>
-              <div>
-                <label class="block text-sm font-semibold text-gray-300 mb-2"
-                  >Experience Level</label
-                >
-                <select
-                  id="experience_level"
-                  name="experience_level"
-                  class="w-full px-4 py-3 rounded-lg border border-white/10 bg-white/5 text-white focus:border-purple-500/50 focus:bg-white/10 outline-none transition-all"
-                >
-                  <option value="" class="bg-gray-900">Select level</option>
-                  <option value="entry" class="bg-gray-900">Entry Level</option>
-                  <option value="junior" class="bg-gray-900">
-                    Junior (1–3 years)
-                  </option>
-                  <option value="mid" class="bg-gray-900">
-                    Mid-level (3–7 years)
-                  </option>
-                  <option value="senior" class="bg-gray-900">
-                    Senior (7+ years)
-                  </option>
-                </select>
-              </div>
-            </div>
-
-            <div>
-              <label class="block text-sm font-semibold text-gray-300 mb-2"
-                >Short Bio</label
-              >
-              <textarea
-                id="bio"
-                name="bio"
-                placeholder="Where are you in your career right now? What are you working toward?"
-                class="w-full px-4 py-3 rounded-lg border border-white/10 bg-white/5 text-white placeholder-gray-500 focus:border-purple-500/50 focus:bg-white/10 outline-none transition-all min-h-[120px] resize-none"
-              ></textarea>
-            </div>
-
-            <div class="border-t border-white/10 pt-6">
-              <div
-                class="text-xs font-bold text-purple-400 uppercase tracking-wider mb-2"
-              >
-                Security
-              </div>
-              <h3 class="text-lg font-bold text-white mb-2">Change Password</h3>
-              <p class="text-gray-400 text-sm mb-6">
-                Leave blank to keep your current password.
-              </p>
-
-              <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div>
-                  <label class="block text-sm font-semibold text-gray-300 mb-2"
-                    >New Password</label
-                  >
-                  <input
-                    type="password"
-                    id="new_password"
-                    name="new_password"
-                    placeholder="Enter new password"
-                    autocomplete="new-password"
-                    class="w-full px-4 py-3 rounded-lg border border-white/10 bg-white/5 text-white placeholder-gray-500 focus:border-purple-500/50 focus:bg-white/10 outline-none transition-all"
-                  />
-                </div>
-                <div>
-                  <label class="block text-sm font-semibold text-gray-300 mb-2"
-                    >Confirm Password</label
-                  >
-                  <input
-                    type="password"
-                    id="confirm_password"
-                    name="confirm_password"
-                    placeholder="Repeat new password"
-                    autocomplete="new-password"
-                    class="w-full px-4 py-3 rounded-lg border border-white/10 bg-white/5 text-white placeholder-gray-500 focus:border-purple-500/50 focus:bg-white/10 outline-none transition-all"
-                  />
-                </div>
-              </div>
-            </div>
-
-            <div class="flex gap-3 pt-4">
-              <button
-                type="submit"
-                class="px-6 py-3 bg-gradient-to-r from-purple-500 to-blue-500 text-white rounded-full font-semibold text-sm hover:shadow-lg hover:shadow-purple-500/50 transition-all hover:-translate-y-0.5"
-              >
-                Save Changes
-              </button>
-              <a
-                href="/app"
-                class="px-6 py-3 border border-white/10 text-white rounded-full font-semibold text-sm hover:border-purple-500/50 hover:bg-purple-500/[0.04] transition-all"
-                >Cancel</a
-              >
-            </div>
-          </form>
         </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label" for="career_interest">Primary career focus</label>
+            <input type="text" id="career_interest" name="career_interest" class="form-input" value="{{ user.career_interest or '' }}" placeholder="e.g. Backend Engineer, Data Analyst">
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="experience_level">Experience level</label>
+            <select id="experience_level" name="experience_level" class="form-select">
+              {% for lvl, label in [('beginner', 'Beginner / Student'), ('intermediate', 'Intermediate / 1–3 yrs'), ('advanced', 'Advanced / 3+ yrs')] %}
+                <option value="{{ lvl }}" {% if user.experience_level == lvl %}selected{% endif %}>{{ label }}</option>
+              {% endfor %}
+            </select>
+          </div>
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="bio">Short bio or background note</label>
+          <textarea id="bio" name="bio" class="form-textarea" style="min-height:80px;" placeholder="Brief note about your background, degree, or target timeline...">{{ user.bio or '' }}</textarea>
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="profile_image">Profile photo (PNG, JPG, WEBP)</label>
+          <input type="file" id="profile_image" name="profile_image" class="form-input" accept=".png,.jpg,.jpeg,.webp">
+        </div>
+        <button type="submit" class="btn btn-primary">Save profile changes</button>
+      </form>
+    </div>
+
+    <!-- Workspace Preferences -->
+    <div class="card" id="preferences">
+      <div class="card-header">
+        <h2 class="card-title">Workspace Preferences</h2>
+      </div>
+      <form method="POST" action="{{ url_for('auth.profile') }}">
+        <input type="hidden" name="action" value="update_preferences">
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label" for="learning_pace">Learning pace</label>
+            <select id="learning_pace" name="learning_pace" class="form-select">
+              {% for val, lbl in [('steady', 'Steady (1–2 hrs/day)'), ('balanced', 'Balanced (1 hr/day)'), ('intensive', 'Intensive (3+ hrs/day)')] %}
+                <option value="{{ val }}" {% if preferences.learning_pace == val %}selected{% endif %}>{{ lbl }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="notification_frequency">Check-in reminder cadence</label>
+            <select id="notification_frequency" name="notification_frequency" class="form-select">
+              {% for val, lbl in [('daily', 'Daily'), ('weekly', 'Weekly'), ('none', 'None')] %}
+                <option value="{{ val }}" {% if preferences.notification_frequency == val %}selected{% endif %}>{{ lbl }}</option>
+              {% endfor %}
+            </select>
+          </div>
+        </div>
+        <div class="form-group">
+          <label class="check-chip" style="max-width:260px;">
+            <input type="checkbox" name="show_tips" value="1" {% if preferences.show_tips %}checked{% endif %}>
+            <span>Show next-step guidance prompts</span>
+          </label>
+        </div>
+        <button type="submit" class="btn btn-secondary btn-sm">Save preferences</button>
+      </form>
+    </div>
+
+    <!-- Change Password -->
+    <div class="card">
+      <div class="card-header">
+        <h2 class="card-title">Change Password</h2>
+      </div>
+      <form method="POST" action="{{ url_for('auth.profile') }}">
+        <input type="hidden" name="action" value="change_password">
+        <div class="form-group">
+          <label class="form-label" for="current_password">Current password</label>
+          <input type="password" id="current_password" name="current_password" class="form-input" required autocomplete="current-password">
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label" for="new_password">New password</label>
+            <input type="password" id="new_password" name="new_password" class="form-input" required minlength="8" autocomplete="new-password">
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="confirm_password">Confirm new password</label>
+            <input type="password" id="confirm_password" name="confirm_password" class="form-input" required minlength="8" autocomplete="new-password">
+          </div>
+        </div>
+        <button type="submit" class="btn btn-secondary btn-sm">Update password</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Right Sidebar: Plan & Privacy / GDPR -->
+  <div style="display:flex;flex-direction:column;gap:16px;">
+    <div class="card" id="plan">
+      <h3 style="margin-bottom:6px;">Plan &amp; Daily Usage</h3>
+      <p style="font-size:0.86rem;margin-bottom:12px;">Current tier: <strong id="current-tier-label">{{ user.tier|capitalize }}</strong></p>
+      <div id="usage-box" style="font-size:0.86rem;color:var(--ink-secondary);margin-bottom:14px;">Loading daily limits...</div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;">
+        <button type="button" class="btn btn-primary btn-sm" data-upgrade="pro">Switch to Builder</button>
+        <button type="button" class="btn btn-secondary btn-sm" data-upgrade="free">Use Free tier</button>
       </div>
     </div>
-  </body>
-</html>
+
+    <div class="card">
+      <h3 style="margin-bottom:8px;">Privacy &amp; Data Control</h3>
+      <p style="font-size:0.86rem;">Download every profile record, analysis, and saved resume draft in JSON format, or permanently delete your account.</p>
+      <div style="display:flex;flex-direction:column;gap:8px;margin-top:12px;">
+        <a href="{{ url_for('user.export_user_data') }}" class="btn btn-secondary btn-sm">
+          {{ icon('download', 'icon icon-sm') }} Export all my data (JSON)
+        </a>
+        <button type="button" id="delete-account-btn" class="btn btn-danger btn-sm">
+          Delete account &amp; all data
+        </button>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3 style="margin-bottom:8px;">Share feedback</h3>
+      <form id="feedback-form">
+        <div class="form-group">
+          <label class="form-label" for="fb-rating">Rating</label>
+          <select id="fb-rating" class="form-select">
+            <option value="5">5 — Very useful</option>
+            <option value="4">4 — Useful</option>
+            <option value="3">3 — Average</option>
+            <option value="2">2 — Needs work</option>
+            <option value="1">1 — Not helpful</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="fb-text">What worked or what is missing?</label>
+          <textarea id="fb-text" class="form-textarea" style="min-height:76px;" required placeholder="Tell us directly..."></textarea>
+        </div>
+        <button type="submit" class="btn btn-secondary btn-sm btn-block">Submit feedback</button>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function() {
+  async function loadUsage() {
+    const res = await CA.apiJson('/api/saas/usage');
+    if (!res.success || !res.usage) return;
+    const u = res.usage;
+    document.getElementById('current-tier-label').textContent = (u.tier || 'free').toUpperCase();
+    document.getElementById('usage-box').innerHTML =
+      '<div>Career diagnostics today: <strong class="tabular">' + CA.esc(u.career_analyses.used) + ' / ' + CA.esc(u.career_analyses.limit) + '</strong></div>' +
+      '<div>Resume ATS checks today: <strong class="tabular">' + CA.esc(u.resume_uploads.used) + ' / ' + CA.esc(u.resume_uploads.limit) + '</strong></div>' +
+      '<div>Advisor messages today: <strong class="tabular">' + CA.esc(u.chatbot_messages.used) + ' / ' + CA.esc(u.chatbot_messages.limit) + '</strong></div>';
+  }
+  loadUsage();
+
+  document.querySelectorAll('[data-upgrade]').forEach(btn => {
+    btn.addEventListener('click', async function() {
+      const tier = this.getAttribute('data-upgrade');
+      const res = await CA.apiJson('/api/saas/upgrade', { method: 'POST', body: { tier: tier } });
+      if (res.success) {
+        CA.toast(res.message, 'success');
+        loadUsage();
+      } else {
+        CA.toast(res.error || 'Could not update plan.', 'error');
+      }
+    });
+  });
+
+  document.getElementById('delete-account-btn').addEventListener('click', async function() {
+    const input = window.prompt('This permanently deletes your account, resume drafts, and progress. Type DELETE to confirm:');
+    if (input !== 'DELETE') {
+      if (input !== null) CA.toast('Deletion cancelled — confirmation text did not match.', 'info');
+      return;
+    }
+    const res = await CA.apiJson('/api/user/delete-account', { method: 'POST', body: { confirm: 'DELETE' } });
+    if (res.success) {
+      CA.clearLocalUserCache();
+      window.location.href = '/?logged_out=1';
+    } else {
+      CA.toast(res.error || 'Could not delete account.', 'error');
+    }
+  });
+
+  document.getElementById('feedback-form').addEventListener('submit', async function(e) {
+    e.preventDefault();
+    const res = await CA.apiJson('/api/user/feedback', {
+      method: 'POST',
+      body: {
+        rating: parseInt(document.getElementById('fb-rating').value, 10),
+        feedback_text: document.getElementById('fb-text').value.trim(),
+        feature: 'workspace'
+      }
+    });
+    if (res.success) {
+      CA.toast(res.message, 'success');
+      document.getElementById('fb-text').value = '';
+    } else {
+      CA.toast(res.error || 'Could not save feedback.', 'error');
+    }
+  });
+})();
+</script>
+{% endblock %}

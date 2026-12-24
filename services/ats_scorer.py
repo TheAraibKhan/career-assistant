@@ -271,12 +271,13 @@ class ATSScorer:
         """Score resume format and readability."""
         score = 0
         
-        # Length (1-2 pages = 500-1000 words for 1 page, 1000-2000 for 2 pages)
-        if 1000 <= text_length <= 2000:
+        # Length (1-2 pages ≈ 350-1100 words)
+        words = len(text.split()) if text else 0
+        if 350 <= words <= 1100:
             score += 5
-        elif 500 <= text_length < 3000:
+        elif 200 <= words < 1600:
             score += 3
-        elif text_length >= 3000:
+        elif words >= 1600:
             score += 2  # Too long
         else:
             score += 1  # Too short
@@ -413,3 +414,71 @@ class ATSScorer:
 def get_ats_score(parsed_resume_data: Dict) -> Dict:
     """Get ATS score for a parsed resume."""
     return ATSScorer.score_resume(parsed_resume_data)
+
+
+def score_ats(text: str, target_role: str = "Software Engineer") -> Dict:
+    """Convenience wrapper: compute real ATS score & details directly from raw resume text."""
+    import re
+    raw = text or ""
+    lower = raw.lower()
+    words = len(raw.split())
+
+    sections_found = []
+    for name, patterns in {
+        'contact': [r'[\w\.-]+@[\w\.-]+\.\w+', r'\+?\d[\d\s\-()]{7,}'],
+        'summary': [r'\b(summary|objective|profile|about)\b'],
+        'experience': [r'\b(experience|employment|work history|internship)\b'],
+        'education': [r'\b(education|b\.?tech|b\.?s\.?|bachelor|master|university|college)\b'],
+        'skills': [r'\b(skills|technologies|tools|competencies)\b'],
+    }.items():
+        if any(re.search(p, lower) for p in patterns):
+            sections_found.append(name)
+
+    action_verbs = ['built', 'developed', 'designed', 'implemented', 'led', 'managed', 'improved',
+                    'created', 'reduced', 'increased', 'deployed', 'optimized', 'automated', 'shipped', 'analyzed']
+    verbs_found = [v for v in action_verbs if re.search(r'\b' + v + r'\b', lower)]
+    has_metrics = bool(re.search(r'\d+[%xKMB+]|\$\d+|\d+\s*(users|ms|sec|hours|days|projects)', raw))
+    bullet_lines = [l.strip() for l in raw.splitlines() if re.match(r'^[-•*▪●]\s+', l.strip())]
+
+    if 350 <= words <= 1100:
+        length_score = 15
+    elif 200 <= words <= 1600:
+        length_score = 11
+    else:
+        length_score = 6
+
+    sections_score = min(30, len(sections_found) * 6)
+    action_score = min(20, len(verbs_found) * 3)
+    metrics_score = 15 if has_metrics else 4
+    bullet_score = min(10, len(bullet_lines) * 2)
+    structure_score = 10 if len(raw.splitlines()) >= 12 else 5
+    total = min(100, max(10, sections_score + action_score + metrics_score + bullet_score + structure_score + length_score))
+
+    suggestions = []
+    if 'summary' not in sections_found:
+        suggestions.append('Add a concise 2–3 sentence Professional Summary near the top.')
+    if 'skills' not in sections_found:
+        suggestions.append('Include a dedicated Skills section with role-specific technologies.')
+    if not has_metrics:
+        suggestions.append('Quantify impact in bullets using numbers (%, latency, revenue, time saved, users).')
+    if len(verbs_found) < 4:
+        suggestions.append('Start bullet points with strong action verbs (Built, Reduced, Deployed, Automated).')
+    if words < 200:
+        suggestions.append('Resume is very brief — add 1–2 detailed projects or work bullets.')
+
+    grade = 'Excellent' if total >= 80 else ('Good' if total >= 65 else ('Needs Work' if total >= 45 else 'Critical'))
+    return {
+        'ats_score': total,
+        'grade': grade,
+        'word_count': words,
+        'sections_found': sections_found,
+        'action_verbs_found': verbs_found,
+        'has_quantified_metrics': has_metrics,
+        'bullet_count': len(bullet_lines),
+        'suggestions': suggestions,
+    }
+
+
+def quick_ats_score(text: str) -> int:
+    """Return numeric 0-100 ATS score for raw text."""
+    return score_ats(text).get('ats_score', 0)

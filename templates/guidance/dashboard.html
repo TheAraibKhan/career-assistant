@@ -1,0 +1,102 @@
+{% extends 'workspace_base.html' %}
+{% from 'partials/icons.html' import icon %}
+
+{% block title %}Guidance Hub — Career Assistant{% endblock %}
+{% block topbar_title %}Guidance Hub{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1>Career Guidance Hub</h1>
+    <p>Structured learning path, skill-gap closure, and daily/weekly action execution tailored to {{ profile.career_goals or 'your goal' }}.</p>
+  </div>
+  <div class="page-actions">
+    <a href="{{ url_for('guidance.onboarding') }}" class="btn btn-secondary btn-sm">Edit guidance profile</a>
+    <a href="{{ url_for('guidance.actions') }}" class="btn btn-primary btn-sm">Open Action Plan</a>
+  </div>
+</div>
+
+<div class="stat-grid">
+  <div class="stat-card">
+    <div class="stat-label">Profile Completeness</div>
+    <div class="stat-value tabular">{{ summary.profile_completeness }}%</div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-label">Core Skill Gaps</div>
+    <div class="stat-value tabular">{{ summary.core_gap_count }}</div>
+    <div class="stat-meta">{{ summary.supporting_gap_count }} supporting</div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-label">Learning Path</div>
+    <div class="stat-value tabular">{{ summary.learning_path_completed }}/{{ summary.learning_path_total }}</div>
+    <div class="stat-meta">{{ summary.learning_progress_pct }}% complete</div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-label">Today's Actions</div>
+    <div class="stat-value tabular">{{ summary.today_actions|length }}</div>
+    <div class="stat-meta">{{ summary.week_actions|length }} this week</div>
+  </div>
+</div>
+
+<div class="grid-sidebar-right">
+  <div style="display:flex;flex-direction:column;gap:18px;">
+    <div class="card">
+      <div class="card-header">
+        <h2 class="card-title">Recommended Next Steps</h2>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:10px;">
+        {% for step in next_steps %}
+          <div style="padding:12px;border:1px solid var(--border);border-radius:var(--radius-sm);">
+            <div style="display:flex;justify-content:space-between;gap:8px;">
+              <strong>{{ step.action }}</strong>
+              <span class="badge {{ 'badge-warning' if step.priority == 'high' else '' }}">{{ step.priority|capitalize }}</span>
+            </div>
+            <div style="font-size:0.88rem;color:var(--ink-secondary);margin-top:4px;">{{ step.description }}</div>
+          </div>
+        {% endfor %}
+      </div>
+    </div>
+
+    <div class="grid-2">
+      <a href="{{ url_for('guidance.skill_gaps') }}" class="card" style="text-decoration:none;display:block;">
+        <h3 style="color:var(--ink);">Skill Gap Breakdown</h3>
+        <p style="font-size:0.88rem;margin:6px 0 12px;">{{ summary.gaps_summary }}</p>
+        <span style="font-weight:600;font-size:0.86rem;">Inspect gaps &rarr;</span>
+      </a>
+      <a href="{{ url_for('guidance.learning_path') }}" class="card" style="text-decoration:none;display:block;">
+        <h3 style="color:var(--ink);">Prioritized Learning Path</h3>
+        <p style="font-size:0.88rem;margin:6px 0 12px;">Follow sequenced modules ({{ summary.learning_progress_pct }}% done) with weekly estimates and curated resources.</p>
+        <span style="font-weight:600;font-size:0.86rem;">Continue learning path &rarr;</span>
+      </a>
+    </div>
+
+    <a href="{{ url_for('guidance.resume_evolution') }}" class="card" style="text-decoration:none;display:block;">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;">
+        <div>
+          <h3 style="color:var(--ink);margin-bottom:4px;">Resume Evolution Plan</h3>
+          <p style="font-size:0.88rem;margin:0;">See how your resume progresses from foundation draft to interview-ready evidence in 3 stages.</p>
+        </div>
+        <span class="btn btn-secondary btn-sm">View evolution plan</span>
+      </div>
+    </a>
+  </div>
+
+  <div class="card">
+    <div class="card-header">
+      <h2 class="card-title">Your Guidance Profile</h2>
+    </div>
+    <dl style="margin:0;display:flex;flex-direction:column;gap:10px;font-size:0.89rem;">
+      <div><dt style="color:var(--ink-muted);font-size:0.78rem;text-transform:uppercase;">Education</dt><dd style="margin:2px 0 0;font-weight:600;">{{ profile.education_level|replace('-', ' ')|title }}</dd></div>
+      <div><dt style="color:var(--ink-muted);font-size:0.78rem;text-transform:uppercase;">Experience Level</dt><dd style="margin:2px 0 0;font-weight:600;">{{ profile.experience_level|title }}</dd></div>
+      <div><dt style="color:var(--ink-muted);font-size:0.78rem;text-transform:uppercase;">Target Goal</dt><dd style="margin:2px 0 0;font-weight:600;">{{ profile.career_goals or 'Not set' }}</dd></div>
+      <div><dt style="color:var(--ink-muted);font-size:0.78rem;text-transform:uppercase;">Weekly Availability</dt><dd style="margin:2px 0 0;font-weight:600;" class="tabular">{{ profile.available_hours_per_week or 10 }} hrs / week &middot; {{ profile.target_timeline_months or 6 }}-month horizon</dd></div>
+      <div>
+        <dt style="color:var(--ink-muted);font-size:0.78rem;text-transform:uppercase;margin-bottom:4px;">Current Skills</dt>
+        <dd style="margin:0;" class="tag-list">
+          {% for s in profile.current_skills %}<span class="tag">{{ s }}</span>{% else %}<span style="color:var(--ink-muted);">None listed</span>{% endfor %}
+        </dd>
+      </div>
+    </dl>
+  </div>
+</div>
+{% endblock %}
