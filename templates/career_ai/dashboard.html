@@ -5,67 +5,108 @@
 {% block topbar_title %}Dashboard{% endblock %}
 
 {% block content %}
-<div class="page-header">
-  <div>
-    <h1>Welcome back, {{ user_name.split(' ')[0] }}</h1>
-    <p>Target role: <strong>{{ target_role }}</strong> &middot; Stage: <strong>{{ phase_label }}</strong></p>
-  </div>
-  <div class="page-actions">
-    <button type="button" class="btn btn-primary btn-sm" data-open-advisor>{{ icon('message', 'icon icon-sm') }} Ask Career Advisor</button>
-    <a href="{{ url_for('career_ai.resume_lab') }}" class="btn btn-secondary btn-sm">{{ icon('file-text', 'icon icon-sm') }} Run Resume Check</a>
+<!-- Deep Navy Welcome Spotlight Banner -->
+<div class="spotlight-banner" style="margin-bottom:22px;">
+  <div style="display:flex;align-items:center;justify-content:space-between;gap:18px;flex-wrap:wrap;">
+    <div>
+      <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
+        <span class="badge badge-navy badge-dot">Target: {{ target_role }}</span>
+        <span class="badge badge-navy-pill">{{ phase_label }}</span>
+        <span class="badge badge-amber-pill tabular">{{ icon('flame', 'icon icon-sm') }} {{ stats.current_streak }}-day streak</span>
+        <span class="badge badge-navy-pill tabular">{{ icon('zap', 'icon icon-sm') }} {{ stats.total_xp }} XP</span>
+      </div>
+      <h1 style="font-size:1.75rem;margin-bottom:6px;">Welcome back, {{ user_name.split(' ')[0] }}</h1>
+      <p style="margin:0;max-width:560px;font-size:0.94rem;">Track your ATS score, knock out roadmap milestones, and close the skill gaps that move the needle for {{ target_role }}.</p>
+    </div>
+    <div style="display:flex;gap:10px;flex-wrap:wrap;">
+      <button type="button" class="btn btn-primary btn-sm" data-open-advisor>{{ icon('message', 'icon icon-sm') }} Ask Career Advisor</button>
+      <a href="{{ url_for('career_ai.resume_lab') }}" class="btn btn-dark-outline btn-sm">{{ icon('file-text', 'icon icon-sm') }} Run Resume Check</a>
+    </div>
   </div>
 </div>
 
 {% if not profile['profile']['completed'] %}
-  <div class="panel-muted" style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:14px;margin-bottom:20px;border-color:var(--accent-border);background:var(--accent-soft);">
-    <div>
-      <strong style="color:var(--ink);">Complete your career profile to unlock tailored roadmaps</strong>
-      <div style="font-size:0.88rem;color:var(--ink-secondary);">Add your skills, interests, and weekly commitment so every tool aligns with your goals.</div>
+  <div class="card card-interactive" style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:14px;margin-bottom:22px;border-color:var(--accent-border);background:linear-gradient(135deg, var(--accent-soft) 0%, var(--violet-soft) 100%);">
+    <div style="display:flex;align-items:center;gap:14px;">
+      <span class="icon-tile icon-tile-blue">{{ icon('target', 'icon icon-lg') }}</span>
+      <div>
+        <strong style="font-family:var(--font-display);font-size:1rem;color:var(--ink);">Complete your career profile to unlock tailored roadmaps</strong>
+        <div style="font-size:0.88rem;color:var(--ink-secondary);">Add your skills, interests, and weekly commitment so every tool aligns with your goals.</div>
+      </div>
     </div>
-    <a href="{{ url_for('career_ai.onboarding') }}" class="btn btn-primary btn-sm">Set up profile (2 min)</a>
+    <a href="{{ url_for('career_ai.onboarding') }}" class="btn btn-primary btn-sm">Set up profile (2 min) {{ icon('arrow-right', 'icon icon-sm') }}</a>
   </div>
 {% endif %}
 
-<!-- Key Metrics -->
+<!-- Key Color-Coded Metrics -->
+{% set r_clamped = [readiness, 100]|min %}
+{% set r_circ = 238.76 %}
+{% set r_offset = r_circ - (r_clamped / 100.0) * r_circ %}
 <div class="stat-grid">
-  <div class="stat-card">
-    <div class="stat-label">Career Readiness</div>
-    <div class="stat-value tabular">{{ readiness }}%</div>
-    <div class="progress-track" style="margin-top:10px;">
-      <div class="progress-fill" style="width:{{ [readiness, 100]|min }}%;"></div>
+  <div class="stat-card accent-blue">
+    <div class="stat-top">
+      <div class="stat-label">Career Readiness</div>
+      <span class="icon-tile icon-tile-blue" style="width:36px;height:36px;border-radius:10px;">{{ icon('target', 'icon icon-sm') }}</span>
+    </div>
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;">
+      <div>
+        <div class="stat-value tabular">{{ readiness }}%</div>
+        <div class="stat-meta">Target benchmark fit</div>
+      </div>
+      <div class="score-ring-wrap" style="width:64px;height:64px;">
+        <svg class="score-ring-svg" style="width:64px;height:64px;" viewBox="0 0 92 92">
+          <circle class="score-ring-track" cx="46" cy="46" r="38"></circle>
+          <circle class="score-ring-fill" cx="46" cy="46" r="38" stroke="#2563EB" stroke-dasharray="{{ r_circ }}" stroke-offset="{{ r_offset }}"></circle>
+        </svg>
+      </div>
     </div>
   </div>
-  <div class="stat-card">
-    <div class="stat-label">Latest ATS Score</div>
-    <div class="stat-value tabular">{{ resume_data.ats_score }}<span style="font-size:0.95rem;font-weight:500;color:var(--ink-muted);">/100</span></div>
+
+  <div class="stat-card accent-emerald">
+    <div class="stat-top">
+      <div class="stat-label">Latest ATS Score</div>
+      <span class="icon-tile icon-tile-emerald" style="width:36px;height:36px;border-radius:10px;">{{ icon('file-text', 'icon icon-sm') }}</span>
+    </div>
+    <div class="stat-value tabular" style="color:var(--emerald);">{{ resume_data.ats_score }}<span style="font-size:0.95rem;font-weight:700;color:var(--ink-muted);">/100</span></div>
     <div class="stat-meta">
       {% if resume_data.ats_score > 0 %}
-        <a href="{{ url_for('career_ai.resume_lab') }}">Review breakdown</a>
+        <a href="{{ url_for('career_ai.resume_lab') }}" style="font-weight:700;">Review breakdown &rarr;</a>
       {% else %}
-        <a href="{{ url_for('career_ai.resume_lab') }}">Analyze a resume now</a>
+        <a href="{{ url_for('career_ai.resume_lab') }}" style="font-weight:700;">Analyze a resume now &rarr;</a>
       {% endif %}
     </div>
   </div>
-  <div class="stat-card">
-    <div class="stat-label">Completed Tasks</div>
+
+  <div class="stat-card accent-amber">
+    <div class="stat-top">
+      <div class="stat-label">Completed Tasks</div>
+      <span class="icon-tile icon-tile-amber" style="width:36px;height:36px;border-radius:10px;">{{ icon('flame', 'icon icon-sm') }}</span>
+    </div>
     <div class="stat-value tabular">{{ stats.tasks_completed }}</div>
-    <div class="stat-meta"><span class="tabular">{{ stats.total_xp }}</span> XP earned &middot; <span class="tabular">{{ stats.current_streak }}</span>-day streak</div>
+    <div class="stat-meta"><span class="badge badge-warning tabular" style="padding:2px 8px;font-size:0.74rem;">{{ stats.total_xp }} XP</span> &middot; <span class="tabular">{{ stats.current_streak }}</span>-day streak</div>
   </div>
-  <div class="stat-card">
-    <div class="stat-label">Portfolio &amp; Drafts</div>
-    <div class="stat-value tabular">{{ completed_projects_count }} <span style="font-size:0.95rem;font-weight:500;color:var(--ink-muted);">proj</span></div>
+
+  <div class="stat-card accent-violet">
+    <div class="stat-top">
+      <div class="stat-label">Portfolio &amp; Drafts</div>
+      <span class="icon-tile icon-tile-violet" style="width:36px;height:36px;border-radius:10px;">{{ icon('folder', 'icon icon-sm') }}</span>
+    </div>
+    <div class="stat-value tabular">{{ completed_projects_count }} <span style="font-size:0.95rem;font-weight:700;color:var(--ink-muted);">proj</span></div>
     <div class="stat-meta"><span class="tabular">{{ drafts_count }}</span> saved resume draft{{ '' if drafts_count == 1 else 's' }}</div>
   </div>
 </div>
 
 <div class="grid-sidebar-right">
-  <div style="display:flex;flex-direction:column;gap:20px;">
+  <div style="display:flex;flex-direction:column;gap:22px;">
     <!-- Active Roadmap Next Steps -->
-    <div class="card">
+    <div class="card card-accent-blue">
       <div class="card-header">
-        <div>
-          <h2 class="card-title">Active Roadmap Milestones</h2>
-          <div class="card-sub">Check off steps as you finish them — progress is saved automatically.</div>
+        <div style="display:flex;align-items:center;gap:12px;">
+          <span class="icon-tile icon-tile-blue">{{ icon('map', 'icon icon-sm') }}</span>
+          <div>
+            <h2 class="card-title">Active Roadmap Milestones</h2>
+            <div class="card-sub">Check off steps as you finish them — progress is saved automatically.</div>
+          </div>
         </div>
         <a href="{{ url_for('career_ai.roadmap') }}" class="btn btn-secondary btn-sm">Full roadmap</a>
       </div>
@@ -78,24 +119,27 @@
                 <div class="item-title">{{ item.title }}</div>
                 <div class="item-desc">{{ item.description }}</div>
               </div>
-              <span class="badge tabular">+{{ item.xp or 50 }} XP</span>
+              <span class="badge badge-warning tabular">+{{ item.xp or 50 }} XP</span>
             </li>
           {% endfor %}
         </ul>
       {% else %}
         <div class="empty-state">
-          <p style="margin-bottom:12px;">Set up your skills to generate your personalized roadmap.</p>
+          <p style="margin-bottom:14px;">Set up your skills to generate your personalized roadmap.</p>
           <a href="{{ url_for('career_ai.onboarding') }}" class="btn btn-primary btn-sm">Complete profile</a>
         </div>
       {% endif %}
     </div>
 
     <!-- Today's Action Items -->
-    <div class="card">
+    <div class="card card-accent-emerald">
       <div class="card-header">
-        <div>
-          <h2 class="card-title">Pending Actions</h2>
-          <div class="card-sub">Concrete next steps from your guidance action plan.</div>
+        <div style="display:flex;align-items:center;gap:12px;">
+          <span class="icon-tile icon-tile-emerald">{{ icon('check-square', 'icon icon-sm') }}</span>
+          <div>
+            <h2 class="card-title">Pending Actions</h2>
+            <div class="card-sub">Concrete next steps from your guidance action plan.</div>
+          </div>
         </div>
         <a href="{{ url_for('guidance.actions') }}" class="btn btn-secondary btn-sm">All actions</a>
       </div>
@@ -108,41 +152,56 @@
                 <div class="item-title">{{ act.action_title }}</div>
                 <div class="item-desc">{{ act.action_description or act.time_commitment or '' }}</div>
               </div>
-              <span class="badge">+{{ act.xp_reward or 50 }} XP</span>
+              <span class="badge badge-warning tabular">+{{ act.xp_reward or 50 }} XP</span>
             </li>
           {% endfor %}
         </ul>
       {% else %}
-        <p style="font-size:0.9rem;">All current actions are complete or not yet generated. <a href="{{ url_for('guidance.actions') }}">Open Action Plan</a> to generate today's list.</p>
+        <div class="panel-muted" style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;">
+          <p style="font-size:0.9rem;margin:0;">All current actions are complete or ready to generate for this week.</p>
+          <a href="{{ url_for('guidance.actions') }}" class="btn btn-emerald btn-sm">Open Action Plan</a>
+        </div>
       {% endif %}
     </div>
 
     <!-- Quick Workspace Launchpad -->
-    <div class="grid-3">
-      <a href="{{ url_for('resume_builder.builder') }}" class="card" style="text-decoration:none;display:block;">
-        <div style="color:var(--accent);margin-bottom:8px;">{{ icon('edit', 'icon icon-lg') }}</div>
-        <h3 style="font-size:1rem;color:var(--ink);">Resume Builder</h3>
-        <p style="font-size:0.84rem;margin:0;">Edit structured sections with live ATS validation and real PDF export.</p>
-      </a>
-      <a href="{{ url_for('career_ai.projects') }}" class="card" style="text-decoration:none;display:block;">
-        <div style="color:var(--accent);margin-bottom:8px;">{{ icon('folder', 'icon icon-lg') }}</div>
-        <h3 style="font-size:1rem;color:var(--ink);">Portfolio Projects</h3>
-        <p style="font-size:0.84rem;margin:0;">Ship role-aligned proof projects with step-by-step checklists.</p>
-      </a>
-      <a href="{{ url_for('features.application_readiness') }}" class="card" style="text-decoration:none;display:block;">
-        <div style="color:var(--accent);margin-bottom:8px;">{{ icon('briefcase', 'icon icon-lg') }}</div>
-        <h3 style="font-size:1rem;color:var(--ink);">Job Match Checker</h3>
-        <p style="font-size:0.84rem;margin:0;">Paste any job description to measure alignment before applying.</p>
-      </a>
+    <div>
+      <h3 style="margin-bottom:12px;font-size:1.05rem;">Quick Launchpad</h3>
+      <div class="grid-3">
+        <a href="{{ url_for('resume_builder.builder') }}" class="launch-card violet">
+          <span class="icon-tile icon-tile-violet">{{ icon('edit', 'icon icon-lg') }}</span>
+          <div>
+            <h3 style="font-size:1rem;color:var(--ink);margin-bottom:4px;">Resume Builder</h3>
+            <p style="font-size:0.84rem;margin:0;">Edit structured sections with live ATS validation and real PDF export.</p>
+          </div>
+        </a>
+        <a href="{{ url_for('career_ai.projects') }}" class="launch-card blue">
+          <span class="icon-tile icon-tile-blue">{{ icon('folder', 'icon icon-lg') }}</span>
+          <div>
+            <h3 style="font-size:1rem;color:var(--ink);margin-bottom:4px;">Portfolio Projects</h3>
+            <p style="font-size:0.84rem;margin:0;">Ship role-aligned proof projects with step-by-step checklists.</p>
+          </div>
+        </a>
+        <a href="{{ url_for('features.application_readiness') }}" class="launch-card emerald">
+          <span class="icon-tile icon-tile-emerald">{{ icon('briefcase', 'icon icon-lg') }}</span>
+          <div>
+            <h3 style="font-size:1rem;color:var(--ink);margin-bottom:4px;">Job Match Checker</h3>
+            <p style="font-size:0.84rem;margin:0;">Paste any job description to measure alignment before applying.</p>
+          </div>
+        </a>
+      </div>
     </div>
   </div>
 
   <!-- Right Rail -->
-  <div style="display:flex;flex-direction:column;gap:16px;">
-    <div class="card">
+  <div style="display:flex;flex-direction:column;gap:18px;">
+    <div class="card card-accent-rose">
       <div class="card-header">
-        <h2 class="card-title">Priority Skill Gaps</h2>
-        <a href="{{ url_for('features.skill_gap') }}" style="font-size:0.84rem;font-weight:600;">Details</a>
+        <div style="display:flex;align-items:center;gap:10px;">
+          <span class="icon-tile icon-tile-rose" style="width:32px;height:32px;border-radius:8px;">{{ icon('target', 'icon icon-sm') }}</span>
+          <h2 class="card-title" style="font-size:0.98rem;">Priority Skill Gaps</h2>
+        </div>
+        <a href="{{ url_for('features.skill_gap') }}" style="font-size:0.84rem;font-weight:700;">Details</a>
       </div>
       {% if top_gaps %}
         <div class="tag-list">
@@ -150,17 +209,20 @@
             <span class="tag tag-missing">{{ g }}</span>
           {% endfor %}
         </div>
-        <p style="font-size:0.84rem;margin-top:12px;">Prioritize these skills in your <a href="{{ url_for('guidance.learning_path') }}">Learning Path</a>.</p>
+        <p style="font-size:0.85rem;margin-top:12px;">Prioritize these skills in your <a href="{{ url_for('guidance.learning_path') }}" style="font-weight:700;">Learning Path</a>.</p>
       {% else %}
         <p style="font-size:0.88rem;margin-bottom:12px;">Run a gap analysis against your target role to surface missing skills.</p>
         <a href="{{ url_for('features.skill_gap') }}" class="btn btn-secondary btn-sm btn-block">Analyze skill gaps</a>
       {% endif %}
     </div>
 
-    <div class="card">
+    <div class="card card-accent-blue">
       <div class="card-header">
-        <h2 class="card-title">Profile Skills</h2>
-        <a href="{{ url_for('career_ai.onboarding') }}" style="font-size:0.84rem;font-weight:600;">Edit</a>
+        <div style="display:flex;align-items:center;gap:10px;">
+          <span class="icon-tile icon-tile-blue" style="width:32px;height:32px;border-radius:8px;">{{ icon('code', 'icon icon-sm') }}</span>
+          <h2 class="card-title" style="font-size:0.98rem;">Profile Skills</h2>
+        </div>
+        <a href="{{ url_for('career_ai.onboarding') }}" style="font-size:0.84rem;font-weight:700;">Edit</a>
       </div>
       {% if profile['profile']['skills'] %}
         <div class="tag-list">
@@ -169,21 +231,27 @@
           {% endfor %}
         </div>
       {% else %}
-        <p style="font-size:0.88rem;margin:0;">No skills added yet. <a href="{{ url_for('career_ai.onboarding') }}">Add your skills</a>.</p>
+        <p style="font-size:0.88rem;margin:0;">No skills added yet. <a href="{{ url_for('career_ai.onboarding') }}" style="font-weight:700;">Add your skills</a>.</p>
       {% endif %}
     </div>
 
-    <div class="card">
+    <div class="card card-accent-amber">
       <div class="card-header">
-        <h2 class="card-title">Recent Activity</h2>
-        <a href="{{ url_for('career_ai.insights') }}" style="font-size:0.84rem;font-weight:600;">All insights</a>
+        <div style="display:flex;align-items:center;gap:10px;">
+          <span class="icon-tile icon-tile-amber" style="width:32px;height:32px;border-radius:8px;">{{ icon('clock', 'icon icon-sm') }}</span>
+          <h2 class="card-title" style="font-size:0.98rem;">Recent Activity</h2>
+        </div>
+        <a href="{{ url_for('career_ai.insights') }}" style="font-size:0.84rem;font-weight:700;">All insights</a>
       </div>
       {% if recent_activities %}
         <div style="display:flex;flex-direction:column;gap:10px;font-size:0.86rem;">
           {% for act in recent_activities %}
-            <div style="padding-bottom:8px;border-bottom:1px solid var(--border);">
-              <div style="color:var(--ink);font-weight:500;">{{ act.description }}</div>
-              <div style="color:var(--ink-muted);font-size:0.78rem;" class="tabular">{{ act.created_at[:16].replace('T', ' ') }} &middot; +{{ act.xp_earned }} XP</div>
+            <div style="padding:10px 12px;border-radius:10px;background:var(--surface-hover);border:1px solid var(--border);">
+              <div style="color:var(--ink);font-weight:600;">{{ act.description }}</div>
+              <div style="color:var(--ink-muted);font-size:0.78rem;margin-top:3px;display:flex;align-items:center;justify-content:space-between;">
+                <span class="tabular">{{ act.created_at[:16].replace('T', ' ') }}</span>
+                <span class="badge badge-success tabular" style="padding:1px 7px;font-size:0.72rem;">+{{ act.xp_earned }} XP</span>
+              </div>
             </div>
           {% endfor %}
         </div>

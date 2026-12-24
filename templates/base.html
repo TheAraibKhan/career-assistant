@@ -28,9 +28,9 @@
         <span>Career Assistant</span>
       </a>
 
-      <nav class="site-nav {% if current_path in ['/', '/how-it-works', '/pricing', '/contact'] %}{% endif %}" id="site-nav" aria-label="Main navigation">
+      <nav class="site-nav" id="site-nav" aria-label="Main navigation">
         <a href="{{ url_for('how_it_works') }}" class="{% if current_path == '/how-it-works' %}active{% endif %}">How it works</a>
-        <a href="{{ url_for('home') }}#role-explorer">Role library</a>
+        <a href="{{ url_for('home') }}#role-explorer">Role Library</a>
         <a href="{{ url_for('pricing') }}" class="{% if current_path == '/pricing' %}active{% endif %}">Pricing</a>
         <a href="{{ url_for('contact') }}" class="{% if current_path == '/contact' %}active{% endif %}">Contact</a>
       </nav>

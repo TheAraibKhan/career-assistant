@@ -6,9 +6,12 @@
 
 {% block content %}
 <div class="page-header">
-  <div>
-    <h1>Resume Lab</h1>
-    <p>Upload a PDF, DOCX, or TXT resume — or paste text directly — to audit ATS parsing, keyword alignment, and concrete fixes.</p>
+  <div style="display:flex;align-items:center;gap:14px;">
+    <span class="icon-tile icon-tile-violet">{{ icon('file-text', 'icon icon-lg') }}</span>
+    <div>
+      <h1>Resume Lab</h1>
+      <p>Upload a PDF, DOCX, or TXT resume — or paste text directly — to audit ATS parsing, keyword alignment, and concrete fixes.</p>
+    </div>
   </div>
   <div class="page-actions">
     <a href="{{ url_for('resume_builder.builder') }}" class="btn btn-primary btn-sm">{{ icon('edit', 'icon icon-sm') }} Open Resume Builder</a>
@@ -17,8 +20,8 @@
 </div>
 
 <div class="grid-sidebar-right">
-  <div style="display:flex;flex-direction:column;gap:20px;">
-    <div class="card">
+  <div style="display:flex;flex-direction:column;gap:22px;">
+    <div class="card card-accent-violet">
       <div class="tabs" role="tablist">
         <button type="button" class="tab-btn active" data-tab="paste">Paste resume text</button>
         <button type="button" class="tab-btn" data-tab="upload">Upload file (PDF / DOCX / TXT)</button>
@@ -43,9 +46,9 @@
         <form id="lab-text-form">
           <div class="form-group">
             <label class="form-label" for="lab-resume-text">Resume text</label>
-            <textarea id="lab-resume-text" class="form-textarea" style="min-height:200px;" required placeholder="Paste your resume text here (minimum 40 characters)..."></textarea>
+            <textarea id="lab-resume-text" class="form-textarea" style="min-height:200px;" required placeholder="Paste your resume summary, experience bullets, projects, education, and skills here (minimum 40 characters)..."></textarea>
           </div>
-          <button type="submit" id="lab-text-btn" class="btn btn-primary">Analyze resume text</button>
+          <button type="submit" id="lab-text-btn" class="btn btn-primary">{{ icon('activity', 'icon icon-sm') }} Analyze resume text</button>
         </form>
       </div>
 
@@ -54,8 +57,11 @@
         <form id="lab-upload-form">
           <div class="form-group">
             <label class="form-label" for="lab-resume-file">Choose resume document</label>
-            <input type="file" id="lab-resume-file" class="form-input" accept=".pdf,.docx,.txt" required>
-            <div class="form-hint">Supported formats: PDF, DOCX, TXT. Maximum file size: 8 MB.</div>
+            <div class="panel-muted" style="padding:20px;border:2px dashed var(--border-strong);text-align:center;">
+              <span class="icon-tile icon-tile-violet" style="margin-bottom:10px;">{{ icon('upload', 'icon icon-lg') }}</span>
+              <input type="file" id="lab-resume-file" class="form-input" accept=".pdf,.docx,.txt" required style="max-width:360px;margin:0 auto;">
+              <div class="form-hint">Supported formats: PDF, DOCX, TXT. Maximum file size: 8 MB.</div>
+            </div>
           </div>
           <button type="submit" id="lab-upload-btn" class="btn btn-primary">{{ icon('upload', 'icon icon-sm') }} Upload &amp; analyze</button>
         </form>
@@ -63,43 +69,70 @@
     </div>
 
     <!-- Analysis Output -->
-    <div class="card" id="lab-result-card" style="display:none;">
+    <div class="card card-accent-emerald" id="lab-result-card" style="display:none;">
       <div class="card-header">
-        <h2 class="card-title">Analysis Results</h2>
-        <span class="badge badge-success" id="lab-saved-badge">Saved to profile</span>
+        <div style="display:flex;align-items:center;gap:10px;">
+          <span class="icon-tile icon-tile-emerald" style="width:34px;height:34px;border-radius:9px;">{{ icon('check-circle', 'icon icon-sm') }}</span>
+          <h2 class="card-title">Analysis Results</h2>
+        </div>
+        <span class="badge badge-success badge-dot" id="lab-saved-badge">Saved to profile</span>
       </div>
       <div id="lab-result-body"></div>
     </div>
   </div>
 
   <!-- Right Rail: Previous Analyses -->
-  <div style="display:flex;flex-direction:column;gap:16px;">
-    <div class="card">
-      <h3 style="margin-bottom:6px;">Current Baseline</h3>
+  <div style="display:flex;flex-direction:column;gap:18px;">
+    {% set ats_val = resume_data.ats_score or 0 %}
+    {% set ats_clamped = [ats_val, 100]|min %}
+    {% set ats_circ = 238.76 %}
+    {% set ats_offset = ats_circ - (ats_clamped / 100.0) * ats_circ %}
+    {% set ats_color = '#059669' if ats_val >= 75 else ('#D97706' if ats_val >= 50 else ('#E11D48' if ats_val > 0 else '#94A3B8')) %}
+    <div class="card card-accent-blue">
+      <div class="card-header">
+        <h3 class="card-title" style="font-size:1rem;">Current Baseline</h3>
+        <span class="badge badge-accent">Profile</span>
+      </div>
       {% if resume_data.ats_score %}
-        <div style="font-size:1.8rem;font-weight:700;" class="tabular">{{ resume_data.ats_score }}/100</div>
-        <div style="font-size:0.86rem;color:var(--ink-muted);">Overall score: {{ resume_data.overall_score }}/100</div>
+        <div style="display:flex;align-items:center;gap:16px;margin-bottom:12px;">
+          <div class="score-ring-wrap" style="width:78px;height:78px;">
+            <svg class="score-ring-svg" style="width:78px;height:78px;" viewBox="0 0 92 92">
+              <circle class="score-ring-track" cx="46" cy="46" r="38"></circle>
+              <circle class="score-ring-fill" cx="46" cy="46" r="38" stroke="{{ ats_color }}" stroke-dasharray="{{ ats_circ }}" stroke-dashoffset="{{ ats_offset }}"></circle>
+            </svg>
+            <div class="score-ring-label">
+              <span class="score-ring-num tabular" style="font-size:1.2rem;">{{ resume_data.ats_score }}</span>
+              <span class="score-ring-sub">/ 100</span>
+            </div>
+          </div>
+          <div>
+            <div style="font-family:var(--font-display);font-weight:800;font-size:1rem;color:var(--ink);">ATS Parse Score</div>
+            <div style="font-size:0.86rem;color:var(--ink-muted);margin-top:2px;">Overall quality: <strong class="tabular">{{ resume_data.overall_score }}/100</strong></div>
+          </div>
+        </div>
         {% if resume_data.skills_found %}
           <div class="tag-list" style="margin-top:10px;">
             {% for s in resume_data.skills_found[:8] %}<span class="tag">{{ s }}</span>{% endfor %}
           </div>
         {% endif %}
       {% else %}
-        <p style="font-size:0.88rem;margin:0;">No analysis saved yet. Paste or upload a resume to establish your ATS baseline.</p>
+        <p style="font-size:0.89rem;margin:0;">No analysis saved yet. Paste or upload a resume to establish your ATS baseline.</p>
       {% endif %}
     </div>
 
-    <div class="card">
-      <h3 style="margin-bottom:10px;">Recent Checks</h3>
+    <div class="card card-accent-amber">
+      <div class="card-header">
+        <h3 class="card-title" style="font-size:1rem;">Recent Checks</h3>
+      </div>
       {% if analyses %}
         <div style="display:flex;flex-direction:column;gap:10px;">
           {% for a in analyses %}
-            <div style="padding-bottom:8px;border-bottom:1px solid var(--border);font-size:0.86rem;">
-              <div style="display:flex;justify-content:space-between;">
+            <div style="padding:10px 12px;border-radius:10px;background:var(--surface-hover);border:1px solid var(--border);font-size:0.86rem;">
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
                 <strong>{{ a.target_role or 'General ATS' }}</strong>
-                <span class="badge tabular">{{ a.ats_score }}/100</span>
+                <span class="badge {{ 'badge-success' if a.ats_score >= 75 else ('badge-warning' if a.ats_score >= 50 else 'badge-danger') }} tabular">{{ a.ats_score }}/100</span>
               </div>
-              <div style="color:var(--ink-muted);font-size:0.78rem;" class="tabular">{{ a.created_at[:16].replace('T', ' ') }}</div>
+              <div style="color:var(--ink-muted);font-size:0.78rem;margin-top:3px;" class="tabular">{{ a.created_at[:16].replace('T', ' ') }}</div>
             </div>
           {% endfor %}
         </div>
@@ -127,20 +160,23 @@
   function renderResult(r) {
     const card = document.getElementById('lab-result-card');
     const body = document.getElementById('lab-result-body');
-    const gradeCls = r.ats_score >= 75 ? 'badge-success' : (r.ats_score >= 55 ? 'badge-warning' : 'badge-danger');
+    const score = Math.max(0, Math.min(100, Number(r.ats_score) || 0));
+    const circumference = 2 * Math.PI * 38;
+    const offset = circumference - (score / 100) * circumference;
+    const ringColor = score >= 75 ? '#059669' : (score >= 55 ? '#D97706' : '#E11D48');
 
     let html = '<div class="stat-grid" style="grid-template-columns:repeat(3,minmax(0,1fr));">'
-      + '<div class="stat-card"><div class="stat-label">ATS Parse Score</div><div class="stat-value tabular">' + CA.esc(r.ats_score) + '/100</div></div>'
-      + '<div class="stat-card"><div class="stat-label">Overall Quality</div><div class="stat-value tabular">' + CA.esc(r.overall_score) + '/100</div></div>'
-      + '<div class="stat-card"><div class="stat-label">Word Count</div><div class="stat-value tabular">' + CA.esc(r.word_count) + '</div></div>'
+      + '<div class="stat-card accent-emerald"><div class="stat-label">ATS Parse Score</div><div class="stat-value tabular" style="color:' + ringColor + ';">' + CA.esc(score) + '/100</div></div>'
+      + '<div class="stat-card accent-blue"><div class="stat-label">Overall Quality</div><div class="stat-value tabular">' + CA.esc(r.overall_score) + '/100</div></div>'
+      + '<div class="stat-card accent-violet"><div class="stat-label">Word Count</div><div class="stat-value tabular">' + CA.esc(r.word_count) + '</div></div>'
       + '</div>';
 
     if (r.breakdown) {
-      html += '<div style="margin:14px 0;display:flex;flex-direction:column;gap:10px;">';
-      [['ATS Structure', r.breakdown.ats], ['Keyword Match', r.breakdown.keywords], ['Formatting', r.breakdown.format], ['Completeness', r.breakdown.completeness]].forEach(pair => {
+      html += '<div style="margin:16px 0;display:flex;flex-direction:column;gap:12px;">';
+      [['ATS Structure', r.breakdown.ats, ''], ['Keyword Match', r.breakdown.keywords, 'emerald'], ['Formatting', r.breakdown.format, 'violet'], ['Completeness', r.breakdown.completeness, '']].forEach(pair => {
         const val = pair[1] || 0;
-        const cls = val >= 70 ? '' : (val >= 45 ? 'warn' : 'danger');
-        html += '<div><div style="display:flex;justify-content:space-between;font-size:0.86rem;margin-bottom:4px;">'
+        const cls = val >= 70 ? pair[2] : (val >= 45 ? 'warn' : 'danger');
+        html += '<div><div style="display:flex;justify-content:space-between;font-size:0.87rem;margin-bottom:5px;font-weight:600;">'
           + '<span>' + CA.esc(pair[0]) + '</span><strong class="tabular">' + CA.esc(val) + '%</strong></div>'
           + '<div class="progress-track"><div class="progress-fill ' + cls + '" style="width:' + val + '%;"></div></div></div>';
       });
@@ -148,13 +184,13 @@
     }
 
     if (r.role_match) {
-      html += '<div class="panel-muted" style="margin:14px 0;">'
+      html += '<div class="panel-muted" style="margin:16px 0;">'
         + '<strong>Target Role Match (' + CA.esc(r.role_match.target_role) + '): ' + CA.esc(r.role_match.match_percentage) + '%</strong>';
       if (r.role_match.matched_skills.length) {
-        html += '<div class="tag-list" style="margin-top:8px;">' + r.role_match.matched_skills.map(s => '<span class="tag tag-matched">' + CA.esc(s) + '</span>').join('') + '</div>';
+        html += '<div class="tag-list" style="margin-top:10px;">' + r.role_match.matched_skills.map(s => '<span class="tag tag-matched">' + CA.esc(s) + '</span>').join('') + '</div>';
       }
       if (r.role_match.missing_skills.length) {
-        html += '<div style="font-size:0.82rem;color:var(--ink-muted);margin-top:10px;">Missing keywords for this role:</div>'
+        html += '<div style="font-size:0.82rem;font-weight:700;color:var(--rose);margin-top:12px;">Missing keywords for this role:</div>'
           + '<div class="tag-list" style="margin-top:6px;">' + r.role_match.missing_skills.map(s => '<span class="tag tag-missing">' + CA.esc(s) + '</span>').join('') + '</div>';
       }
       html += '</div>';
@@ -167,7 +203,7 @@
 
     if (r.recommendations && r.recommendations.length) {
       html += '<div style="margin-top:14px;"><div class="form-label">Recommended fixes</div><ul style="margin:6px 0 0;padding-left:18px;color:var(--ink-secondary);font-size:0.9rem;">'
-        + r.recommendations.map(rec => '<li style="margin-bottom:5px;">' + CA.esc(rec) + '</li>').join('') + '</ul></div>';
+        + r.recommendations.map(rec => '<li style="margin-bottom:6px;">' + CA.esc(rec) + '</li>').join('') + '</ul></div>';
     }
 
     body.innerHTML = html;

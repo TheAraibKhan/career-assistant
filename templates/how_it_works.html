@@ -4,10 +4,10 @@
 {% block title %}How It Works — Career Assistant{% endblock %}
 
 {% block content %}
-<section class="hero" style="padding-bottom:28px;">
+<section class="hero" style="padding-bottom:32px;">
   <div class="container-narrow">
-    <div class="eyebrow">Methodology</div>
-    <h1>A structured system for moving from uncertain to job-ready.</h1>
+    <div class="eyebrow">{{ icon('compass', 'icon icon-sm') }} Methodology</div>
+    <h1 style="font-size:clamp(2.1rem, 3.6vw, 2.9rem);">A structured system for moving from uncertain to job-ready.</h1>
     <p class="hero-lead">
       Most career advice fails because it stays abstract. Career Assistant breaks readiness into four concrete signals you can inspect and improve every week.
     </p>
@@ -17,58 +17,70 @@
 <section class="section section-border">
   <div class="container">
     <div class="grid-2">
-      <div class="card">
-        <div class="badge badge-accent" style="margin-bottom:10px;">1. Diagnostic Profile</div>
+      <div class="card card-interactive card-accent-blue">
+        <div style="display:flex;align-items:center;gap:12px;margin-bottom:14px;">
+          <span class="icon-tile icon-tile-blue">{{ icon('user', 'icon icon-lg') }}</span>
+          <span class="badge badge-accent">1. Diagnostic Profile</span>
+        </div>
         <h3>Capture your real starting point</h3>
         <p>Record your current phase (pre-college, college, or post-college), known skills, target career direction, and available weekly hours. We store this once and share it across your entire workspace and guidance modules.</p>
-        <ul style="color:var(--ink-secondary);padding-left:18px;margin:0;">
+        <ul style="color:var(--ink-secondary);padding-left:18px;margin:0;display:flex;flex-direction:column;gap:6px;">
           <li>Unified profile across roadmap and guidance tools</li>
           <li>Calibrated readiness score instead of arbitrary quizzes</li>
         </ul>
       </div>
 
-      <div class="card">
-        <div class="badge badge-accent" style="margin-bottom:10px;">2. ATS Resume Lab</div>
+      <div class="card card-interactive card-accent-emerald">
+        <div style="display:flex;align-items:center;gap:12px;margin-bottom:14px;">
+          <span class="icon-tile icon-tile-emerald">{{ icon('file-text', 'icon icon-lg') }}</span>
+          <span class="badge badge-success">2. ATS Resume Lab</span>
+        </div>
         <h3>Verify whether machines and recruiters can read your resume</h3>
         <p>Upload PDF, DOCX, or TXT — or paste text directly. We extract technical skills, verify core ATS sections, score bullet impact, and show exact missing keywords for your target role.</p>
-        <ul style="color:var(--ink-secondary);padding-left:18px;margin:0;">
+        <ul style="color:var(--ink-secondary);padding-left:18px;margin:0;display:flex;flex-direction:column;gap:6px;">
           <li>Section-by-section ATS audit (contact, summary, experience, skills, education)</li>
           <li>Target role keyword diff &amp; saved score history</li>
         </ul>
       </div>
 
-      <div class="card">
-        <div class="badge badge-accent" style="margin-bottom:10px;">3. Gap Analysis &amp; Roadmap</div>
+      <div class="card card-interactive card-accent-amber">
+        <div style="display:flex;align-items:center;gap:12px;margin-bottom:14px;">
+          <span class="icon-tile icon-tile-amber">{{ icon('map', 'icon icon-lg') }}</span>
+          <span class="badge badge-warning">3. Gap Analysis &amp; Roadmap</span>
+        </div>
         <h3>Prioritize the 2–3 skills that actually change hiring odds</h3>
         <p>Compare your skills against industry benchmarks. Instead of collecting 40 tutorials, your Learning Path and 16-Week Journey sequence core gaps first, supported by realistic portfolio project blueprints.</p>
-        <ul style="color:var(--ink-secondary);padding-left:18px;margin:0;">
+        <ul style="color:var(--ink-secondary);padding-left:18px;margin:0;display:flex;flex-direction:column;gap:6px;">
           <li>30/60/90-day roadmap with persistent step tracking</li>
           <li>Portfolio project blueprints with concrete deliverables</li>
         </ul>
       </div>
 
-      <div class="card">
-        <div class="badge badge-accent" style="margin-bottom:10px;">4. Tailored Resume &amp; Job Match</div>
+      <div class="card card-interactive card-accent-violet">
+        <div style="display:flex;align-items:center;gap:12px;margin-bottom:14px;">
+          <span class="icon-tile icon-tile-violet">{{ icon('edit', 'icon icon-lg') }}</span>
+          <span class="badge badge-violet">4. Tailored Resume &amp; Job Match</span>
+        </div>
         <h3>Apply with evidence, not guesswork</h3>
         <p>Build an ATS-clean single-column resume with live validation and real PDF export. Before sending an application, run the Job Match Checker against the job description to verify alignment.</p>
-        <ul style="color:var(--ink-secondary);padding-left:18px;margin:0;">
+        <ul style="color:var(--ink-secondary);padding-left:18px;margin:0;display:flex;flex-direction:column;gap:6px;">
           <li>Live HTML preview + standards-compliant PDF &amp; TXT download</li>
           <li>Job description readiness score &amp; weekly check-ins</li>
         </ul>
       </div>
     </div>
 
-    <div class="panel-muted" style="margin-top:28px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:16px;">
+    <div class="cta-band" style="margin-top:30px;">
       <div>
-        <h3 style="margin-bottom:4px;">Ready to run your first diagnostic?</h3>
-        <p style="margin:0;">Set up takes under 2 minutes. Free account includes full workspace access.</p>
+        <h2>Ready to run your first diagnostic?</h2>
+        <p>Set up takes under 2 minutes. Free account includes full workspace access.</p>
       </div>
-      <div style="display:flex;gap:10px;">
+      <div style="display:flex;gap:10px;flex-wrap:wrap;">
         {% if current_user %}
-          <a href="{{ url_for('career_ai.dashboard') }}" class="btn btn-primary">Go to Dashboard</a>
+          <a href="{{ url_for('career_ai.dashboard') }}" class="btn btn-primary btn-lg">Go to Dashboard {{ icon('arrow-right', 'icon icon-sm') }}</a>
         {% else %}
-          <a href="{{ url_for('auth.register') }}" class="btn btn-primary">Create free account</a>
-          <a href="{{ url_for('home') }}#ats-checker" class="btn btn-secondary">Try free ATS check</a>
+          <a href="{{ url_for('auth.register') }}" class="btn btn-primary btn-lg">Create free account</a>
+          <a href="{{ url_for('home') }}#ats-checker" class="btn btn-dark-outline btn-lg">Try free ATS check</a>
         {% endif %}
       </div>
     </div>

@@ -4,10 +4,10 @@
 {% block title %}Pricing — Career Assistant{% endblock %}
 
 {% block content %}
-<section class="hero" style="padding-bottom:24px;text-align:center;">
+<section class="hero" style="padding-bottom:28px;text-align:center;">
   <div class="container-narrow">
-    <div class="eyebrow">Simple, transparent plans</div>
-    <h1>Start free. Upgrade only when you need higher volume.</h1>
+    <div class="eyebrow">{{ icon('award', 'icon icon-sm') }} Simple, transparent plans</div>
+    <h1 style="font-size:clamp(2.1rem, 3.4vw, 2.85rem);">Start free. Upgrade only when you need higher volume.</h1>
     <p class="hero-lead" style="margin-left:auto;margin-right:auto;">
       Every plan includes full access to the workspace, Resume Lab, Resume Builder, roadmaps, and GDPR data export. No surprise paywalls on your own data.
     </p>
@@ -16,25 +16,29 @@
 
 <section class="section" style="padding-top:12px;">
   <div class="container">
-    <div class="grid-3">
-      <div class="card" style="display:flex;flex-direction:column;justify-content:space-between;">
+    <div class="grid-3" style="align-items:stretch;">
+      <!-- Explorer -->
+      <div class="card card-interactive card-accent-emerald" style="display:flex;flex-direction:column;justify-content:space-between;">
         <div>
-          <div class="badge">Explorer</div>
-          <div style="margin:16px 0 8px;">
-            <span class="tabular" style="font-size:2.1rem;font-weight:700;letter-spacing:-0.03em;">$0</span>
-            <span style="color:var(--ink-muted);font-size:0.9rem;"> / month</span>
+          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;">
+            <span class="icon-tile icon-tile-emerald">{{ icon('compass', 'icon icon-lg') }}</span>
+            <span class="badge badge-success">Explorer</span>
           </div>
-          <p style="font-size:0.9rem;">Built for students and early-career builders running steady weekly preparation.</p>
-          <hr style="border:none;border-top:1px solid var(--border);margin:16px 0;">
-          <ul style="list-style:none;padding:0;margin:0;display:flex;flex-direction:column;gap:10px;font-size:0.9rem;">
-            <li>{{ icon('check', 'icon icon-sm') }} 10 career diagnostics per day</li>
-            <li>{{ icon('check', 'icon icon-sm') }} 5 Resume Lab ATS checks per day</li>
-            <li>{{ icon('check', 'icon icon-sm') }} 50 Career Advisor messages per day</li>
-            <li>{{ icon('check', 'icon icon-sm') }} Full Roadmap, Journey &amp; Projects tracking</li>
-            <li>{{ icon('check', 'icon icon-sm') }} Resume Builder with PDF &amp; TXT exports</li>
+          <div style="margin:12px 0 8px;">
+            <span class="tabular" style="font-family:var(--font-display);font-size:2.5rem;font-weight:800;letter-spacing:-0.04em;color:var(--ink);">$0</span>
+            <span style="color:var(--ink-muted);font-size:0.92rem;font-weight:600;"> / month</span>
+          </div>
+          <p style="font-size:0.91rem;">Built for students and early-career builders running steady weekly preparation.</p>
+          <hr style="border:none;border-top:1px solid var(--border);margin:18px 0;">
+          <ul style="list-style:none;padding:0;margin:0;display:flex;flex-direction:column;gap:11px;font-size:0.9rem;">
+            <li style="display:flex;align-items:center;gap:9px;"><span style="color:var(--emerald);">{{ icon('check-circle', 'icon icon-sm') }}</span> 10 career diagnostics per day</li>
+            <li style="display:flex;align-items:center;gap:9px;"><span style="color:var(--emerald);">{{ icon('check-circle', 'icon icon-sm') }}</span> 5 Resume Lab ATS checks per day</li>
+            <li style="display:flex;align-items:center;gap:9px;"><span style="color:var(--emerald);">{{ icon('check-circle', 'icon icon-sm') }}</span> 50 Career Advisor messages per day</li>
+            <li style="display:flex;align-items:center;gap:9px;"><span style="color:var(--emerald);">{{ icon('check-circle', 'icon icon-sm') }}</span> Full Roadmap, Journey &amp; Projects tracking</li>
+            <li style="display:flex;align-items:center;gap:9px;"><span style="color:var(--emerald);">{{ icon('check-circle', 'icon icon-sm') }}</span> Resume Builder with PDF &amp; TXT exports</li>
           </ul>
         </div>
-        <div style="margin-top:24px;">
+        <div style="margin-top:26px;">
           {% if current_user %}
             <a href="{{ url_for('auth.profile') }}" class="btn btn-secondary btn-block">Manage in Settings</a>
           {% else %}
@@ -43,49 +47,57 @@
         </div>
       </div>
 
-      <div class="card" style="display:flex;flex-direction:column;justify-content:space-between;border-color:var(--accent);">
+      <!-- Builder (Most Popular) -->
+      <div class="card" style="display:flex;flex-direction:column;justify-content:space-between;border:2px solid var(--accent);box-shadow:var(--shadow-lg);position:relative;overflow:hidden;">
+        <div style="background:linear-gradient(135deg, #2563EB, #4F46E5);color:#FFFFFF;margin:-22px -22px 20px;padding:10px 18px;display:flex;align-items:center;justify-content:space-between;font-family:var(--font-display);font-weight:800;font-size:0.84rem;">
+          <span style="display:inline-flex;align-items:center;gap:6px;">{{ icon('zap', 'icon icon-sm') }} Builder · Most Popular</span>
+          <span style="background:rgba(255,255,255,0.22);padding:2px 9px;border-radius:99px;font-size:0.75rem;">Recommended</span>
+        </div>
         <div>
-          <div class="badge badge-accent">Builder · Most popular</div>
-          <div style="margin:16px 0 8px;">
-            <span class="tabular" style="font-size:2.1rem;font-weight:700;letter-spacing:-0.03em;">$12</span>
-            <span style="color:var(--ink-muted);font-size:0.9rem;"> / month</span>
+          <div style="margin:4px 0 8px;">
+            <span class="tabular" style="font-family:var(--font-display);font-size:2.5rem;font-weight:800;letter-spacing:-0.04em;color:var(--ink);">$12</span>
+            <span style="color:var(--ink-muted);font-size:0.92rem;font-weight:600;"> / month</span>
           </div>
-          <p style="font-size:0.9rem;">For active job seekers applying across multiple tailored roles every week.</p>
-          <hr style="border:none;border-top:1px solid var(--border);margin:16px 0;">
-          <ul style="list-style:none;padding:0;margin:0;display:flex;flex-direction:column;gap:10px;font-size:0.9rem;">
-            <li>{{ icon('check', 'icon icon-sm') }} 200 career diagnostics per day</li>
-            <li>{{ icon('check', 'icon icon-sm') }} 100 Resume Lab ATS checks per day</li>
-            <li>{{ icon('check', 'icon icon-sm') }} 1,000 Career Advisor messages per day</li>
-            <li>{{ icon('check', 'icon icon-sm') }} Unlimited saved Resume Builder drafts</li>
-            <li>{{ icon('check', 'icon icon-sm') }} Full Skill Gap &amp; Application Readiness history</li>
+          <p style="font-size:0.91rem;">For active job seekers applying across multiple tailored roles every week.</p>
+          <hr style="border:none;border-top:1px solid var(--border);margin:18px 0;">
+          <ul style="list-style:none;padding:0;margin:0;display:flex;flex-direction:column;gap:11px;font-size:0.9rem;">
+            <li style="display:flex;align-items:center;gap:9px;"><span style="color:var(--accent);">{{ icon('check-circle', 'icon icon-sm') }}</span> <strong>200 career diagnostics</strong> per day</li>
+            <li style="display:flex;align-items:center;gap:9px;"><span style="color:var(--accent);">{{ icon('check-circle', 'icon icon-sm') }}</span> <strong>100 Resume Lab ATS checks</strong> per day</li>
+            <li style="display:flex;align-items:center;gap:9px;"><span style="color:var(--accent);">{{ icon('check-circle', 'icon icon-sm') }}</span> 1,000 Career Advisor messages per day</li>
+            <li style="display:flex;align-items:center;gap:9px;"><span style="color:var(--accent);">{{ icon('check-circle', 'icon icon-sm') }}</span> Unlimited saved Resume Builder drafts</li>
+            <li style="display:flex;align-items:center;gap:9px;"><span style="color:var(--accent);">{{ icon('check-circle', 'icon icon-sm') }}</span> Full Skill Gap &amp; Application Readiness history</li>
           </ul>
         </div>
-        <div style="margin-top:24px;">
+        <div style="margin-top:26px;">
           {% if current_user %}
-            <a href="{{ url_for('auth.profile') }}#plan" class="btn btn-primary btn-block">Switch to Builder</a>
+            <a href="{{ url_for('auth.profile') }}#plan" class="btn btn-primary btn-block btn-lg">Switch to Builder</a>
           {% else %}
-            <a href="{{ url_for('auth.register') }}" class="btn btn-primary btn-block">Start with Builder</a>
+            <a href="{{ url_for('auth.register') }}" class="btn btn-primary btn-block btn-lg">Start with Builder</a>
           {% endif %}
         </div>
       </div>
 
-      <div class="card" style="display:flex;flex-direction:column;justify-content:space-between;">
+      <!-- Mentor -->
+      <div class="card card-interactive card-accent-violet" style="display:flex;flex-direction:column;justify-content:space-between;">
         <div>
-          <div class="badge">Mentor</div>
-          <div style="margin:16px 0 8px;">
-            <span class="tabular" style="font-size:2.1rem;font-weight:700;letter-spacing:-0.03em;">$29</span>
-            <span style="color:var(--ink-muted);font-size:0.9rem;"> / month</span>
+          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;">
+            <span class="icon-tile icon-tile-violet">{{ icon('shield', 'icon icon-lg') }}</span>
+            <span class="badge badge-violet">Mentor</span>
           </div>
-          <p style="font-size:0.9rem;">For mentors, placement cells, and coaches guiding multiple candidates.</p>
-          <hr style="border:none;border-top:1px solid var(--border);margin:16px 0;">
-          <ul style="list-style:none;padding:0;margin:0;display:flex;flex-direction:column;gap:10px;font-size:0.9rem;">
-            <li>{{ icon('check', 'icon icon-sm') }} Unlimited daily diagnostics &amp; ATS checks</li>
-            <li>{{ icon('check', 'icon icon-sm') }} Unlimited advisor capacity</li>
-            <li>{{ icon('check', 'icon icon-sm') }} Cohort review templates</li>
-            <li>{{ icon('check', 'icon icon-sm') }} Priority support</li>
+          <div style="margin:12px 0 8px;">
+            <span class="tabular" style="font-family:var(--font-display);font-size:2.5rem;font-weight:800;letter-spacing:-0.04em;color:var(--ink);">$29</span>
+            <span style="color:var(--ink-muted);font-size:0.92rem;font-weight:600;"> / month</span>
+          </div>
+          <p style="font-size:0.91rem;">For mentors, placement cells, and coaches guiding multiple candidates.</p>
+          <hr style="border:none;border-top:1px solid var(--border);margin:18px 0;">
+          <ul style="list-style:none;padding:0;margin:0;display:flex;flex-direction:column;gap:11px;font-size:0.9rem;">
+            <li style="display:flex;align-items:center;gap:9px;"><span style="color:var(--violet);">{{ icon('check-circle', 'icon icon-sm') }}</span> Unlimited daily diagnostics &amp; ATS checks</li>
+            <li style="display:flex;align-items:center;gap:9px;"><span style="color:var(--violet);">{{ icon('check-circle', 'icon icon-sm') }}</span> Unlimited advisor capacity</li>
+            <li style="display:flex;align-items:center;gap:9px;"><span style="color:var(--violet);">{{ icon('check-circle', 'icon icon-sm') }}</span> Cohort review templates</li>
+            <li style="display:flex;align-items:center;gap:9px;"><span style="color:var(--violet);">{{ icon('check-circle', 'icon icon-sm') }}</span> Priority support</li>
           </ul>
         </div>
-        <div style="margin-top:24px;">
+        <div style="margin-top:26px;">
           {% if current_user %}
             <a href="{{ url_for('auth.profile') }}#plan" class="btn btn-secondary btn-block">Switch to Mentor</a>
           {% else %}

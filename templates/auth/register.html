@@ -1,13 +1,55 @@
 {% extends 'base.html' %}
+{% from 'partials/icons.html' import icon %}
 
 {% block title %}Create Account — Career Assistant{% endblock %}
 
 {% block content %}
-<div class="container-auth">
-  <div class="auth-card">
+<div class="auth-split">
+  <!-- Deep Navy Editorial Showcase Left Panel -->
+  <div class="auth-showcase">
+    <div>
+      <span class="badge badge-navy badge-dot" style="margin-bottom:16px;">Free Explorer Account</span>
+      <h2>Build a clear, measurable path to your next role.</h2>
+      <p style="margin-top:10px;font-size:0.95rem;">No generic advice and no lock-in. Set your target role in 2 minutes and unlock every core workspace tool free.</p>
+    </div>
+
+    <div class="auth-preview-box">
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;">
+        <span style="font-family:var(--font-display);font-weight:800;font-size:0.92rem;color:#0F172A;">Included in Free Tier</span>
+        <span class="badge badge-accent">Explorer · $0</span>
+      </div>
+      <div style="display:grid;grid-template-columns:repeat(2,1fr);gap:10px;font-size:0.82rem;">
+        <div style="background:#EEF4FF;padding:10px;border-radius:10px;">
+          <strong style="color:#1D4ED8;display:block;">5 ATS checks / day</strong>
+          <span style="color:#475569;">PDF, DOCX &amp; text</span>
+        </div>
+        <div style="background:#ECFDF5;padding:10px;border-radius:10px;">
+          <strong style="color:#059669;display:block;">Full roadmaps</strong>
+          <span style="color:#475569;">30/60/90-day steps</span>
+        </div>
+        <div style="background:#F5F3FF;padding:10px;border-radius:10px;">
+          <strong style="color:#7C3AED;display:block;">Resume Builder</strong>
+          <span style="color:#475569;">Real PDF export</span>
+        </div>
+        <div style="background:#FFFBEB;padding:10px;border-radius:10px;">
+          <strong style="color:#D97706;display:block;">50 advisor chats</strong>
+          <span style="color:#475569;">Grounded in profile</span>
+        </div>
+      </div>
+    </div>
+
+    <div style="display:flex;align-items:center;gap:10px;font-size:0.84rem;color:#CBD5E1;">
+      <span style="color:#34D399;">{{ icon('shield', 'icon icon-sm') }}</span>
+      Your data stays private. Export or permanently delete anytime.
+    </div>
+  </div>
+
+  <!-- Crisp Elevated Registration Panel -->
+  <div class="auth-form-panel">
     <div style="margin-bottom:20px;">
-      <h1 style="font-size:1.45rem;margin-bottom:6px;">Create your free account</h1>
-      <p style="font-size:0.9rem;margin:0;">Run a resume diagnostic, build your skill roadmap, and export an ATS-clean PDF resume.</p>
+      <span class="icon-tile icon-tile-emerald" style="margin-bottom:14px;">{{ icon('zap', 'icon icon-lg') }}</span>
+      <h1 style="font-size:1.65rem;margin-bottom:6px;">Create your free account</h1>
+      <p style="font-size:0.92rem;margin:0;">Start with a resume diagnostic, skill roadmap, and clean PDF resume.</p>
     </div>
 
     {% if error %}
@@ -31,7 +73,7 @@
         <label class="form-label" for="confirm_password">Confirm password</label>
         <input type="password" id="confirm_password" name="confirm_password" class="form-input" required minlength="8" autocomplete="new-password" placeholder="Re-enter your password">
       </div>
-      <button type="submit" class="btn btn-primary btn-block" style="margin-top:6px;">Create account</button>
+      <button type="submit" class="btn btn-primary btn-block btn-lg" style="margin-top:6px;">Create free account {{ icon('arrow-right', 'icon icon-sm') }}</button>
     </form>
 
     <p style="margin-top:14px;font-size:0.8rem;color:var(--ink-muted);text-align:center;">
@@ -39,7 +81,7 @@
     </p>
 
     <div style="margin-top:14px;padding-top:14px;border-top:1px solid var(--border);text-align:center;font-size:0.9rem;color:var(--ink-secondary);">
-      Already have an account? <a href="{{ url_for('auth.login') }}" style="font-weight:600;">Sign in</a>
+      Already have an account? <a href="{{ url_for('auth.login') }}" style="font-weight:700;">Sign in</a>
     </div>
   </div>
 </div>
