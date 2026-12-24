@@ -6,9 +6,12 @@
 
 {% block content %}
 <div class="page-header">
-  <div>
-    <h1>{{ roadmap.title or 'Your Career Roadmap' }}</h1>
-    <p>{{ roadmap.description or 'Structured milestone plan calibrated to your phase, skills, and daily study pace.' }}</p>
+  <div style="display:flex;align-items:center;gap:14px;">
+    <span class="icon-tile icon-tile-emerald">{{ icon('map', 'icon icon-lg') }}</span>
+    <div>
+      <h1>{{ roadmap.title or 'Your Career Roadmap' }}</h1>
+      <p>{{ roadmap.description or 'Structured milestone plan calibrated to your phase, skills, and daily study pace.' }}</p>
+    </div>
   </div>
   <div class="page-actions">
     <a href="{{ url_for('career_ai.onboarding') }}" class="btn btn-secondary btn-sm">Adjust profile</a>
@@ -16,30 +19,35 @@
   </div>
 </div>
 
-<!-- Overall Progress Bar -->
-<div class="card" style="margin-bottom:22px;">
-  <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:10px;flex-wrap:wrap;">
-    <div>
-      <strong>Overall Roadmap Progress</strong>
-      <span style="color:var(--ink-muted);font-size:0.88rem;margin-left:8px;">{{ roadmap.timeline or '30–90 day plan' }}</span>
+<!-- Overall Progress Banner -->
+<div class="spotlight-banner" style="margin-bottom:24px;padding:22px 26px;">
+  <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px;flex-wrap:wrap;">
+    <div style="display:flex;align-items:center;gap:10px;">
+      <span class="badge badge-navy badge-dot">{{ roadmap.timeline or '30–90 day plan' }}</span>
+      <strong style="font-family:var(--font-display);font-size:1.05rem;color:#FFFFFF;">Overall Roadmap Progress</strong>
     </div>
-    <span class="badge badge-accent tabular" id="roadmap-progress-label">{{ done_steps }} / {{ total_steps }} steps complete ({{ progress_pct }}%)</span>
+    <span class="badge badge-amber-pill tabular" id="roadmap-progress-label">{{ done_steps }} / {{ total_steps }} steps complete ({{ progress_pct }}%)</span>
   </div>
-  <div class="progress-track">
-    <div class="progress-fill" id="roadmap-progress-bar" style="width:{{ progress_pct }}%;"></div>
+  <div class="progress-track" style="height:11px;background:rgba(255,255,255,0.14);border-color:rgba(255,255,255,0.18);">
+    <div class="progress-fill emerald" id="roadmap-progress-bar" style="width:{{ progress_pct }}%;"></div>
   </div>
 </div>
 
 <!-- Phase Cards -->
-<div style="display:flex;flex-direction:column;gap:18px;">
+<div style="display:flex;flex-direction:column;gap:20px;">
   {% for phase in roadmap.phases %}
-    <div class="card">
+    <div class="card {{ ['card-accent-blue', 'card-accent-emerald', 'card-accent-violet', 'card-accent-amber'][loop.index0 % 4] }}">
       <div class="card-header">
-        <div>
-          <h2 class="card-title">{{ phase.title }}</h2>
-          {% if phase.subtitle %}<div class="card-sub">{{ phase.subtitle }}</div>{% endif %}
+        <div style="display:flex;align-items:center;gap:12px;">
+          <span class="icon-tile {{ ['icon-tile-blue', 'icon-tile-emerald', 'icon-tile-violet', 'icon-tile-amber'][loop.index0 % 4] }}">
+            {{ icon('layers', 'icon icon-sm') }}
+          </span>
+          <div>
+            <h2 class="card-title">{{ phase.title }}</h2>
+            {% if phase.subtitle %}<div class="card-sub">{{ phase.subtitle }}</div>{% endif %}
+          </div>
         </div>
-        <span class="badge">{{ phase.duration or ('Phase ' ~ loop.index) }}</span>
+        <span class="badge badge-accent">{{ phase.duration or ('Phase ' ~ loop.index) }}</span>
       </div>
       <ul class="checklist roadmap-list">
         {% for item in phase['items'] %}
@@ -54,7 +62,7 @@
                 </div>
               {% endif %}
             </div>
-            <span class="badge tabular">+{{ item.xp or 50 }} XP</span>
+            <span class="badge badge-warning tabular">+{{ item.xp or 50 }} XP</span>
           </li>
         {% endfor %}
       </ul>
