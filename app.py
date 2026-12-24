@@ -81,7 +81,8 @@ def create_app():
         else:
             response.headers.setdefault('Cache-Control', 'no-store, no-cache, must-revalidate, max-age=0')
             response.headers.setdefault('X-Content-Type-Options', 'nosniff')
-            response.headers.setdefault('X-Frame-Options', 'SAMEORIGIN')
+            if config.IS_PRODUCTION:
+                response.headers.setdefault('X-Frame-Options', 'SAMEORIGIN')
             response.headers.setdefault('Referrer-Policy', 'strict-origin-when-cross-origin')
         return response
 
