@@ -617,10 +617,29 @@
     }
   }
 
+  /* -------------------------------------------------------------------
+     Signed-in menu: collapses into one button on small screens
+     ------------------------------------------------------------------- */
+  function initAppMenu() {
+    var toggle = document.getElementById('app-menu-toggle');
+    var menu = document.getElementById('app-menu');
+    if (!toggle || !menu) return;
+
+    // Without JavaScript the menu stays visible. With it, small screens start collapsed.
+    menu.classList.add('is-collapsible');
+    toggle.setAttribute('aria-expanded', 'false');
+
+    toggle.addEventListener('click', function () {
+      var open = menu.classList.toggle('is-open');
+      toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+    });
+  }
+
   /* Boot on DOMContentLoaded */
   document.addEventListener('DOMContentLoaded', function () {
     initCsrfForms();
     initThemeToggle();
+    initAppMenu();
     initHeroScoreCounter();
     initHeroPointerTilt();
     initHowItWorks();

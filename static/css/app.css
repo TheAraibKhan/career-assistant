@@ -2578,135 +2578,108 @@ table.editorial-table tr:last-child td {
   margin-bottom: 8px;
 }
 
-/* Workspace Shell (for secondary authenticated routes visited by tests) */
-.app-shell {
-  display: flex;
-  min-height: 100vh;
-  width: 100%;
-}
+/* =====================================================================
+   Signed-in layout: one header, one menu, area tabs
+   ===================================================================== */
 
-.app-sidebar {
-  width: 256px;
-  flex-shrink: 0;
-  background: var(--sheet);
-  border-right: 1px solid var(--rule);
-  padding: 24px 16px;
-  display: flex;
-  flex-direction: column;
-  gap: 24px;
-}
-
-.sidebar-brand {
-  padding-bottom: 16px;
-  border-bottom: 1px solid var(--rule);
-}
-
-.sidebar-nav {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-  flex: 1;
-}
-
-.nav-section {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-.nav-section-label {
-  font-size: 0.75rem;
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-  color: var(--muted);
-  padding: 4px 8px;
-}
-
-.nav-link {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 44px;
-  padding: 8px 12px;
-  border-radius: var(--radius-control);
-  color: var(--muted);
-  text-decoration: none;
-  font-size: 0.9375rem;
-  font-weight: 500;
-}
-
-.nav-link:hover {
-  color: var(--ink);
-  background: var(--surface-subtle);
-}
-
-.nav-link.active,
-.nav-link[aria-current="page"] {
-  color: var(--ink);
-  background: var(--cobalt-soft);
-  border-left: 2px solid var(--cobalt);
-  font-weight: 600;
-}
-
-.sidebar-footer {
-  border-top: 1px solid var(--rule);
-  padding-top: 12px;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-.app-main {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-}
-
-.app-topbar {
-  min-height: var(--header-min);
-  background: var(--paper);
-  border-bottom: 1px solid var(--rule);
-  padding: 8px 24px;
-  display: flex;
-  align-items: center;
+.app-header .site-header-inner {
   justify-content: space-between;
-  gap: 16px;
-  flex-wrap: wrap;
 }
 
-.topbar-left,
-.topbar-right {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex-wrap: wrap;
+.app-menu {
+  gap: 2px;
 }
 
-.topbar-title {
-  font-family: var(--font-serif);
-  font-weight: 600;
-  font-size: 1.125rem;
+.app-menu .header-signout-form {
+  margin-left: 8px;
+}
+
+.app-menu-toggle {
+  display: none;
 }
 
 .app-content {
-  padding: 32px 24px 64px;
   width: 100%;
   max-width: var(--container-max);
   margin-inline: auto;
+  padding: 32px 24px 64px;
+}
+
+.area-tabs {
+  background: var(--paper);
+  border-bottom: 1px solid var(--rule);
+  margin-bottom: 32px;
+}
+
+.area-tab-list {
+  list-style: none;
+  margin: 0 auto;
+  display: flex;
+  gap: 4px;
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+
+.area-tab {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 8px 12px;
+  font-size: 0.9375rem;
+  font-weight: 500;
+  color: var(--muted);
+  text-decoration: none;
+  white-space: nowrap;
+  border-bottom: 2px solid transparent;
+}
+
+.area-tab:hover {
+  color: var(--ink);
+}
+
+.area-tab.active,
+.area-tab[aria-current="page"] {
+  color: var(--ink);
+  border-bottom-color: var(--cobalt);
+  font-weight: 600;
 }
 
 @media (max-width: 899px) {
-  .app-shell {
-    flex-direction: column;
+  .app-header .site-header-inner {
+    flex-wrap: wrap;
   }
-  .app-sidebar {
+
+  .app-menu-toggle {
+    display: inline-flex;
+  }
+
+  .app-menu.is-collapsible:not(.is-open) {
+    display: none;
+  }
+
+  .app-menu.is-collapsible.is-open {
+    order: 3;
     width: 100%;
-    border-right: 0;
-    border-bottom: 1px solid var(--rule);
-    padding: 16px;
+    flex-direction: column;
+    align-items: stretch;
+    padding-bottom: 8px;
   }
+
+  .app-menu.is-collapsible.is-open .site-nav-link {
+    border-bottom: 0;
+    border-left: 2px solid transparent;
+    padding-left: 16px;
+  }
+
+  .app-menu.is-collapsible.is-open .site-nav-link.active,
+  .app-menu.is-collapsible.is-open .site-nav-link[aria-current="page"] {
+    border-left-color: var(--cobalt);
+  }
+
+  .app-menu.is-collapsible.is-open .header-signout-form {
+    margin: 8px 0 0 16px;
+  }
+
   .app-content {
     padding: 24px 16px 48px;
   }

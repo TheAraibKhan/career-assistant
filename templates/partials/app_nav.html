@@ -1,0 +1,25 @@
+{% from 'partials/icons.html' import icon %}
+{% set a = area if area is defined else '' %}
+<header class="site-header app-header">
+  <div class="container site-header-inner">
+    <a class="site-brand" href="{{ url_for('career_ai.dashboard') }}">Career Assistant</a>
+
+    <nav class="site-nav app-menu" id="app-menu" aria-label="Main navigation">
+      <a href="{{ url_for('career_ai.dashboard') }}" class="site-nav-link{% if a == 'home' %} active{% endif %}"{% if a == 'home' %} aria-current="page"{% endif %}>Home</a>
+      <a href="{{ url_for('career_ai.roadmap') }}" class="site-nav-link{% if a == 'plan' %} active{% endif %}"{% if a == 'plan' %} aria-current="page"{% endif %}>Plan</a>
+      <a href="{{ url_for('career_ai.resume_lab') }}" class="site-nav-link{% if a == 'resume' %} active{% endif %}"{% if a == 'resume' %} aria-current="page"{% endif %}>Resume</a>
+      <a href="{{ url_for('auth.profile') }}" class="site-nav-link{% if a == 'account' %} active{% endif %}"{% if a == 'account' %} aria-current="page"{% endif %}>Account</a>
+      <form method="POST" action="{{ url_for('auth.logout') }}" class="header-signout-form">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button type="submit" class="btn btn-secondary btn-sm">Sign out</button>
+      </form>
+    </nav>
+
+    <div class="site-actions">
+      <button type="button" class="icon-btn" data-theme-toggle aria-label="Toggle color theme" aria-pressed="false" title="Toggle color theme">
+        {{ icon('moon', 'icon icon-sm') }}
+      </button>
+      <button type="button" class="btn btn-secondary btn-sm app-menu-toggle" id="app-menu-toggle" aria-controls="app-menu" aria-expanded="false">Menu</button>
+    </div>
+  </div>
+</header>

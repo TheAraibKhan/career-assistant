@@ -1,105 +1,20 @@
-{% from 'partials/icons.html' import icon %}
-<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>{% block title %}Career Guide — Career Assistant{% endblock %}</title>
-  <meta name="csrf-token" content="{{ csrf_token() }}">
-  <link rel="icon" type="image/svg+xml" href="{{ url_for('favicon') }}">
-  <link rel="preload" href="{{ url_for('static', filename='fonts/fraunces-latin-wght-normal.woff2') }}" as="font" type="font/woff2" crossorigin>
-  <link rel="preload" href="{{ url_for('static', filename='fonts/inter-latin-400-normal.woff2') }}" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}">
-  <script>
-    (function () {
-      try {
-        var saved = localStorage.getItem('ca_theme');
-        if (saved === 'dark' || saved === 'light') {
-          document.documentElement.setAttribute('data-theme', saved);
-        }
-      } catch (e) {}
-    })();
-  </script>
-  {% block head %}{% endblock %}
-</head>
-<body>
-  <a class="skip-link" href="#content">Skip to content</a>
+{% extends 'base.html' %}
 
-  {% set p = current_path %}
-  <div class="app-shell">
-    <aside class="app-sidebar" id="app-sidebar" aria-label="Workspace navigation">
-      <div class="sidebar-brand">
-        <a class="site-brand" href="{{ url_for('home') }}">Career Assistant</a>
-      </div>
+{#
+  Shared layout for every signed-in page.
+  Pages set `area` (home, plan, resume or account) at the top.
+  The header and area tabs come from base.html and partials/.
+#}
 
-      <nav class="sidebar-nav">
-        <div class="nav-section">
-          <div class="nav-section-label">Overview</div>
-          <a class="nav-link {% if p == '/app' %}active{% endif %}" href="{{ url_for('career_ai.dashboard') }}" {% if p == '/app' %}aria-current="page"{% endif %}>{{ icon('file-text', 'icon icon-sm') }} Dashboard</a>
-          <a class="nav-link {% if p == '/app/resume-lab' %}active{% endif %}" href="{{ url_for('career_ai.resume_lab') }}" {% if p == '/app/resume-lab' %}aria-current="page"{% endif %}>{{ icon('check-square', 'icon icon-sm') }} Resume check</a>
-          <a class="nav-link {% if p == '/app/insights' %}active{% endif %}" href="{{ url_for('career_ai.insights') }}" {% if p == '/app/insights' %}aria-current="page"{% endif %}>{{ icon('chart', 'icon icon-sm') }} Insights</a>
-        </div>
+{% block main_class %}app-content{% endblock %}
 
-        <div class="nav-section">
-          <div class="nav-section-label">Planning</div>
-          <a class="nav-link {% if p == '/app/roadmap' %}active{% endif %}" href="{{ url_for('career_ai.roadmap') }}" {% if p == '/app/roadmap' %}aria-current="page"{% endif %}>{{ icon('map', 'icon icon-sm') }} Roadmap</a>
-          <a class="nav-link {% if p == '/app/journey' %}active{% endif %}" href="{{ url_for('career_ai.journey') }}" {% if p == '/app/journey' %}aria-current="page"{% endif %}>{{ icon('compass', 'icon icon-sm') }} 16-Week Journey</a>
-          <a class="nav-link {% if p == '/app/projects' %}active{% endif %}" href="{{ url_for('career_ai.projects') }}" {% if p == '/app/projects' %}aria-current="page"{% endif %}>{{ icon('folder', 'icon icon-sm') }} Portfolio Projects</a>
-          <a class="nav-link {% if p.startswith('/app/resume-builder') %}active{% endif %}" href="{{ url_for('resume_builder.builder') }}" {% if p.startswith('/app/resume-builder') %} aria-current="page"{% endif %}>{{ icon('edit', 'icon icon-sm') }} Resume Builder</a>
-        </div>
-
-        <div class="nav-section">
-          <div class="nav-section-label">Review</div>
-          <a class="nav-link {% if p == '/features/target-role' %}active{% endif %}" href="{{ url_for('features.target_role') }}" {% if p == '/features/target-role' %} aria-current="page"{% endif %}>{{ icon('target', 'icon icon-sm') }} Target Role</a>
-          <a class="nav-link {% if p == '/features/skill-gap' %}active{% endif %}" href="{{ url_for('features.skill_gap') }}" {% if p == '/features/skill-gap' %} aria-current="page"{% endif %}>{{ icon('sliders', 'icon icon-sm') }} Skill Gap Analysis</a>
-          <a class="nav-link {% if p == '/features/application-readiness' %}active{% endif %}" href="{{ url_for('features.application_readiness') }}" {% if p == '/features/application-readiness' %} aria-current="page"{% endif %}>{{ icon('briefcase', 'icon icon-sm') }} Job Match</a>
-          <a class="nav-link {% if p == '/guidance' or p == '/guidance/' %}active{% endif %}" href="{{ url_for('guidance.guidance_home') }}" {% if p == '/guidance' or p == '/guidance/' %} aria-current="page"{% endif %}>{{ icon('book', 'icon icon-sm') }} Guidance Hub</a>
-          <a class="nav-link {% if p == '/guidance/actions' %}active{% endif %}" href="{{ url_for('guidance.actions') }}" {% if p == '/guidance/actions' %} aria-current="page"{% endif %}>{{ icon('check-square', 'icon icon-sm') }} Action Plan</a>
-        </div>
-      </nav>
-
-      <div class="sidebar-footer">
-        <a class="nav-link {% if p == '/auth/profile' %}active{% endif %}" href="{{ url_for('auth.profile') }}">{{ icon('user', 'icon icon-sm') }} Account</a>
-        <a class="nav-link" href="{{ url_for('home') }}">{{ icon('arrow-left', 'icon icon-sm') }} Home</a>
-      </div>
-    </aside>
-
-    <div class="app-main">
-      <header class="app-topbar">
-        <div class="topbar-left">
-          <span class="topbar-title">{% block topbar_title %}Career Guide{% endblock %}</span>
-        </div>
-        <div class="topbar-right">
-          <a href="{{ url_for('career_ai.dashboard') }}" class="site-nav-link{% if p == '/app' %} active{% endif %}">Dashboard</a>
-          <a href="{{ url_for('career_ai.resume_lab') }}" class="site-nav-link{% if p == '/app/resume-lab' %} active{% endif %}">Resume check</a>
-          <button type="button" class="icon-btn" data-theme-toggle aria-label="Toggle color theme" aria-pressed="false" title="Toggle color theme">
-            {{ icon('moon', 'icon icon-sm') }}
-          </button>
-          {% if current_user %}
-            <form method="POST" action="{{ url_for('auth.logout') }}" class="header-signout-form">
-              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-              <button type="submit" class="btn btn-secondary btn-sm">Sign out</button>
-            </form>
-          {% endif %}
-        </div>
-      </header>
-
-      <main class="app-content" id="content">
-        {% with messages = get_flashed_messages(with_categories=true) %}
-          {% if messages %}
-            {% for category, msg in messages %}
-              <div class="flash-alert{% if category == 'success' %} flash-alert-success{% endif %}" role="alert">{{ msg }}</div>
-            {% endfor %}
-          {% endif %}
-        {% endwith %}
-
-        {% block content %}{% endblock %}
-      </main>
-    </div>
-  </div>
-
-  <div id="toast-stack" class="toast-stack" aria-live="polite"></div>
-  <script src="{{ url_for('static', filename='js/app.js') }}" defer></script>
-  {% block scripts %}{% endblock %}
-</body>
-</html>
+{% block page_top %}
+  {% with messages = get_flashed_messages(with_categories=true) %}
+    {% if messages %}
+      {% for category, msg in messages %}
+        <div class="flash-alert{% if category == 'success' %} flash-alert-success{% endif %}" role="alert">{{ msg }}</div>
+      {% endfor %}
+    {% endif %}
+  {% endwith %}
+  {% include 'partials/area_tabs.html' %}
+{% endblock %}

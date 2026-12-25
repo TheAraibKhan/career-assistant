@@ -100,7 +100,7 @@ def generate_roadmap(profile_data, stats=None):
         return [{
             'phase': 'Getting Started',
             'title': 'Complete Your Profile',
-            'description': 'Tell us about your skills, interests, and goals to unlock your personalized roadmap.',
+            'description': 'Tell us about your skills, interests, and goals to build your personalized roadmap.',
             'duration': '5 minutes',
             'steps': [{
                 'title': 'Complete Profile',
