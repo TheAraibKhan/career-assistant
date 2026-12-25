@@ -1,301 +1,177 @@
-{% extends 'workspace_base.html' %}
-{% from 'partials/icons.html' import icon %}
+{% extends 'base.html' %}
 
 {% block title %}Dashboard — Career Assistant{% endblock %}
-{% block topbar_title %}Dashboard{% endblock %}
 
 {% block content %}
-<!-- Dense Workspace Greeting Header (no marketing hero) -->
-<div class="page-header">
-  <div>
-    <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px;">
-      <span class="badge badge-accent">{{ icon('target', 'icon icon-sm') }} Target: {{ target_role }}</span>
-      <span class="badge badge-navy">{{ phase_label }}</span>
-      <span class="badge badge-warning tabular">{{ icon('flame', 'icon icon-sm') }} {{ stats.current_streak }}-day streak</span>
-      <span class="badge badge-success tabular">{{ icon('zap', 'icon icon-sm') }} {{ stats.total_xp }} XP</span>
-    </div>
-    <h1>Welcome back, {{ user_name.split(' ')[0] }}</h1>
-    <p>Track your ATS score, knock out roadmap milestones, and close priority skill gaps for {{ target_role }}.</p>
-  </div>
-  <div class="page-actions">
-    <button type="button" class="btn btn-primary btn-sm" data-open-advisor>{{ icon('message', 'icon icon-sm') }} Ask Career Advisor</button>
-    <a href="{{ url_for('career_ai.resume_lab') }}" class="btn btn-secondary btn-sm">{{ icon('file-text', 'icon icon-sm') }} Run Resume Check</a>
-  </div>
-</div>
+{% set first_name = user_name.split(' ')[0] if user_name else 'there' %}
+{% set has_server_check = (resume_data and resume_data.ats_score and resume_data.ats_score > 0) %}
+{% set server_recs = resume_data.recommendations if (resume_data and resume_data.recommendations) else [] %}
+{% set next_fix_text = server_recs[0] if server_recs else (('Strengthen priority gap: ' ~ top_gaps[0]) if top_gaps else 'Run a resume check to receive your first editorial fix.') %}
 
-{% if not profile['profile']['completed'] %}
-  <div class="alert alert-info" style="align-items:center;justify-content:space-between;flex-wrap:wrap;">
-    <div style="display:flex;align-items:center;gap:10px;">
-      {{ icon('target', 'icon icon-sm') }}
-      <span><strong>Complete your career profile</strong> to unlock tailored roadmaps and skill benchmarks.</span>
-    </div>
-    <a href="{{ url_for('career_ai.onboarding') }}" class="btn btn-primary btn-sm">Set up profile (2 min) {{ icon('arrow-right', 'icon icon-sm') }}</a>
-  </div>
-{% endif %}
-
-<!-- Row of 4 Stat Cards -->
-{% set r_clamped = [readiness, 100]|min %}
-{% set r_circ = 238.76 %}
-{% set r_offset = r_circ - (r_clamped / 100.0) * r_circ %}
-<div class="stat-grid">
-  <div class="stat-card">
-    <div class="stat-top">
-      <div class="stat-label">Career Readiness</div>
-      <span class="icon-tile icon-tile-blue" style="width:36px;height:36px;">{{ icon('target', 'icon icon-sm') }}</span>
-    </div>
-    <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;">
+<section class="dash-section"
+         id="dashboard-root"
+         data-user-id="{{ current_user.id if current_user else '' }}"
+         data-server-score="{{ resume_data.ats_score if has_server_check else 0 }}"
+         data-server-date="{{ (resume_data.last_analyzed[:16].replace('T', ' ')) if (resume_data and resume_data.last_analyzed) else '' }}"
+         data-server-role="{{ (resume_data.target_role or 'General check') if resume_data else 'General check' }}"
+         data-server-fix="{{ next_fix_text if has_server_check else '' }}">
+  <div class="container">
+    <header class="dash-top">
       <div>
-        <div class="stat-value">{{ readiness }}%</div>
-        <div class="stat-meta">Target benchmark fit</div>
+        <h1>{{ first_name }}&rsquo;s desk</h1>
+        <p>Review your latest ATS score, best recent check, and next fix.</p>
       </div>
-      <div class="score-ring-wrap" style="width:60px;height:60px;">
-        <svg class="score-ring-svg" style="width:60px;height:60px;" viewBox="0 0 92 92" aria-hidden="true">
-          <circle class="score-ring-track" cx="46" cy="46" r="38"></circle>
-          <circle class="score-ring-fill" cx="46" cy="46" r="38" stroke-dasharray="{{ r_circ }}" stroke-dashoffset="{{ r_offset }}"></circle>
-        </svg>
+      <div id="dash-header-cta"{% if not has_server_check %} hidden{% endif %}>
+        <a href="{{ url_for('career_ai.resume_lab') }}" class="btn btn-primary">Check a resume</a>
       </div>
-    </div>
-  </div>
+    </header>
 
-  <div class="stat-card">
-    <div class="stat-top">
-      <div class="stat-label">Latest ATS Score</div>
-      <span class="icon-tile icon-tile-emerald" style="width:36px;height:36px;">{{ icon('file-text', 'icon icon-sm') }}</span>
+    <!-- Empty state (shown when 0 checks exist; dynamically hidden by JS when checks exist) -->
+    <div class="dash-empty" id="dash-empty-state"{% if has_server_check %} hidden{% endif %}>
+      <p>No resume checks yet. Check a resume to see your ATS score and first fix.</p>
+      <a href="{{ url_for('career_ai.resume_lab') }}" class="btn btn-primary">Check a resume</a>
     </div>
-    <div class="stat-value">{{ resume_data.ats_score }}<span style="font-size:1rem;font-weight:600;color:var(--ink-muted);">/100</span></div>
-    <div class="stat-meta">
-      {% if resume_data.ats_score > 0 %}
-        <a href="{{ url_for('career_ai.resume_lab') }}">Review breakdown &rarr;</a>
-      {% else %}
-        <a href="{{ url_for('career_ai.resume_lab') }}">Analyze a resume now &rarr;</a>
-      {% endif %}
-    </div>
-  </div>
 
-  <div class="stat-card">
-    <div class="stat-top">
-      <div class="stat-label">Completed Tasks</div>
-      <span class="icon-tile icon-tile-amber" style="width:36px;height:36px;">{{ icon('flame', 'icon icon-sm') }}</span>
-    </div>
-    <div class="stat-value">{{ stats.tasks_completed }}</div>
-    <div class="stat-meta"><span class="tabular">{{ stats.total_xp }} XP</span> &middot; <span class="tabular">{{ stats.current_streak }}</span>-day streak</div>
-  </div>
-
-  <div class="stat-card">
-    <div class="stat-top">
-      <div class="stat-label">Portfolio &amp; Drafts</div>
-      <span class="icon-tile icon-tile-cyan" style="width:36px;height:36px;">{{ icon('folder', 'icon icon-sm') }}</span>
-    </div>
-    <div class="stat-value">{{ completed_projects_count }} <span style="font-size:1rem;font-weight:600;color:var(--ink-muted);">proj</span></div>
-    <div class="stat-meta"><span class="tabular">{{ drafts_count }}</span> saved resume draft{{ '' if drafts_count == 1 else 's' }}</div>
-  </div>
-</div>
-
-<!-- Two Columns: Roadmap Milestones & Pending Actions (Left) | Shortcuts, Skill Gaps, Skills & Activity (Right) -->
-<div class="grid-sidebar-right">
-  <!-- Left Column -->
-  <div style="display:flex;flex-direction:column;gap:var(--space-6);">
-    <!-- Active Roadmap Milestones -->
-    <div class="card">
-      <div class="card-header">
-        <div style="display:flex;align-items:center;gap:12px;">
-          <span class="icon-tile icon-tile-blue">{{ icon('map', 'icon icon-sm') }}</span>
+    <!-- Checks Overview (shown when >= 1 check exists; works with JS off via server data) -->
+    <div id="dash-checks-content"{% if not has_server_check %} hidden{% endif %}>
+      <!-- Latest score (large), best recent score, next fix -->
+      <div class="dash-metrics">
+        <div class="dash-metric">
+          <span class="dash-metric-label">Latest ATS score</span>
           <div>
-            <h2 class="card-title">Active Roadmap Milestones</h2>
-            <div class="card-sub">Check off steps as you finish them — progress is saved automatically.</div>
+            <span class="dash-metric-big" id="dash-latest-score">{{ resume_data.ats_score if has_server_check else '—' }}</span>
+            <span class="dash-metric-sub"> / 100</span>
           </div>
         </div>
-        <a href="{{ url_for('career_ai.roadmap') }}" class="btn btn-secondary btn-sm">Full roadmap</a>
+
+        <div class="dash-metric">
+          <span class="dash-metric-label">Best recent score</span>
+          <div>
+            <span class="dash-metric-big" id="dash-best-score">{{ resume_data.ats_score if has_server_check else '—' }}</span>
+            <span class="dash-metric-sub"> / 100</span>
+          </div>
+        </div>
+
+        <div class="dash-metric">
+          <span class="dash-metric-label">Next fix</span>
+          <p class="dash-metric-fix" id="dash-next-fix">{{ next_fix_text }}</p>
+        </div>
       </div>
+
+      <!-- Inline SVG line chart (0..100 scale, drawn once ONLY when >= 2 checks) -->
+      <section class="dash-chart-section" id="dash-chart-section" aria-labelledby="trend-heading" hidden>
+        <div class="dash-chart-head">
+          <h2 id="trend-heading">Score trend</h2>
+          <p class="dash-chart-caption" id="dash-chart-caption"></p>
+        </div>
+        <svg id="dash-trend-svg" class="dash-chart-svg" viewBox="0 0 600 160" role="img" aria-labelledby="trend-heading"></svg>
+      </section>
+
+      <!-- Recent checks table (scrolls inside its own box on phones) -->
+      <section class="dash-history-section" aria-labelledby="recent-checks-heading">
+        <h2 id="recent-checks-heading">Recent checks</h2>
+        <div class="table-scroll" tabindex="0" role="region" aria-label="Recent resume checks">
+          <table class="editorial-table">
+            <thead>
+              <tr>
+                <th scope="col">Date</th>
+                <th scope="col">ATS score</th>
+                <th scope="col">Grade</th>
+                <th scope="col">Target</th>
+              </tr>
+            </thead>
+            <tbody id="recent-checks-tbody">
+              {% if has_server_check %}
+                <tr>
+                  <td>{{ (resume_data.last_analyzed[:16].replace('T', ' ')) if resume_data.last_analyzed else '—' }}</td>
+                  <td class="tabular"><strong>{{ resume_data.ats_score }} / 100</strong></td>
+                  <td>{{ 'Excellent' if resume_data.ats_score >= 80 else ('Good' if resume_data.ats_score >= 65 else ('Needs Work' if resume_data.ats_score >= 45 else 'Critical')) }}</td>
+                  <td>{{ resume_data.target_role or 'General check' }}</td>
+                </tr>
+              {% endif %}
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+
+    <!-- Secondary workspace plan (calm ruled lists; preserves existing toggles & roadmap) -->
+    {% if roadmap_preview or today_actions %}
+    <div class="dash-secondary">
       {% if roadmap_preview %}
+      <section aria-labelledby="roadmap-heading">
+        <h2 id="roadmap-heading" style="font-size:1.5rem;margin-bottom:12px;">Roadmap milestones</h2>
         <ul class="checklist" id="dash-roadmap-list">
           {% for item in roadmap_preview %}
-            <li class="checklist-item {% if item.completed %}done{% endif %}" data-step-key="{{ item.step_key }}" data-title="{{ item.title }}">
-              <button type="button" class="checklist-toggle" aria-label="Toggle step completion">{{ icon('check', 'icon icon-sm') }}</button>
+            <li class="checklist-item{% if item.completed %} done{% endif %}" data-step-key="{{ item.step_key }}" data-title="{{ item.title }}">
+              <button type="button" class="checklist-toggle" aria-label="Toggle step completion"{% if item.completed %} aria-pressed="true"{% else %} aria-pressed="false"{% endif %}>
+                <svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>
+              </button>
               <div class="item-body">
                 <div class="item-title">{{ item.title }}</div>
                 <div class="item-desc">{{ item.description }}</div>
               </div>
-              <span class="badge badge-warning tabular">+{{ item.xp or 50 }} XP</span>
             </li>
           {% endfor %}
         </ul>
-      {% else %}
-        <div class="empty-state">
-          <div class="empty-state-icon">{{ icon('map', 'icon icon-lg') }}</div>
-          <p>Set up your skills to generate your personalized roadmap milestones.</p>
-          <a href="{{ url_for('career_ai.onboarding') }}" class="btn btn-primary btn-sm">Complete profile</a>
-        </div>
+      </section>
       {% endif %}
-    </div>
 
-    <!-- Pending Actions -->
-    <div class="card">
-      <div class="card-header">
-        <div style="display:flex;align-items:center;gap:12px;">
-          <span class="icon-tile icon-tile-emerald">{{ icon('check-square', 'icon icon-sm') }}</span>
-          <div>
-            <h2 class="card-title">Pending Actions</h2>
-            <div class="card-sub">Concrete next steps from your guidance action plan.</div>
-          </div>
-        </div>
-        <a href="{{ url_for('guidance.actions') }}" class="btn btn-secondary btn-sm">All actions</a>
-      </div>
       {% if today_actions %}
+      <section aria-labelledby="actions-heading">
+        <h2 id="actions-heading" style="font-size:1.5rem;margin-bottom:12px;">Next actions</h2>
         <ul class="checklist" id="dash-actions-list">
           {% for act in today_actions %}
             <li class="checklist-item" data-action-id="{{ act.id }}">
-              <button type="button" class="checklist-toggle" aria-label="Mark action completed">{{ icon('check', 'icon icon-sm') }}</button>
+              <button type="button" class="checklist-toggle" aria-label="Mark action completed">
+                <svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>
+              </button>
               <div class="item-body">
                 <div class="item-title">{{ act.action_title }}</div>
                 <div class="item-desc">{{ act.action_description or act.time_commitment or '' }}</div>
               </div>
-              <span class="badge badge-warning tabular">+{{ act.xp_reward or 50 }} XP</span>
             </li>
           {% endfor %}
         </ul>
-      {% else %}
-        <div class="empty-state">
-          <div class="empty-state-icon">{{ icon('check-circle', 'icon icon-lg') }}</div>
-          <p>All current actions are complete or ready to generate for this week.</p>
-          <a href="{{ url_for('guidance.actions') }}" class="btn btn-primary btn-sm">Open Action Plan</a>
-        </div>
+      </section>
       {% endif %}
     </div>
+    {% endif %}
   </div>
-
-  <!-- Right Column -->
-  <div style="display:flex;flex-direction:column;gap:var(--space-4);">
-    <!-- Shortcuts -->
-    <div class="card">
-      <div class="card-header">
-        <h2 class="card-title" style="font-size:1rem;">Shortcuts</h2>
-      </div>
-      <div class="shortcut-list">
-        <a href="{{ url_for('resume_builder.builder') }}" class="shortcut-item">
-          <span class="icon-tile icon-tile-blue" style="width:34px;height:34px;">{{ icon('edit', 'icon icon-sm') }}</span>
-          <div style="min-width:0;">
-            <div style="font-weight:600;font-size:0.9rem;">Resume Builder</div>
-            <div style="font-size:0.8rem;color:var(--ink-muted);">Live preview &amp; PDF export</div>
-          </div>
-        </a>
-        <a href="{{ url_for('career_ai.projects') }}" class="shortcut-item">
-          <span class="icon-tile icon-tile-emerald" style="width:34px;height:34px;">{{ icon('folder', 'icon icon-sm') }}</span>
-          <div style="min-width:0;">
-            <div style="font-weight:600;font-size:0.9rem;">Portfolio Projects</div>
-            <div style="font-size:0.8rem;color:var(--ink-muted);">Role-aligned proof blueprints</div>
-          </div>
-        </a>
-        <a href="{{ url_for('features.application_readiness') }}" class="shortcut-item">
-          <span class="icon-tile icon-tile-cyan" style="width:34px;height:34px;">{{ icon('briefcase', 'icon icon-sm') }}</span>
-          <div style="min-width:0;">
-            <div style="font-weight:600;font-size:0.9rem;">Job Match Checker</div>
-            <div style="font-size:0.8rem;color:var(--ink-muted);">Verify job description alignment</div>
-          </div>
-        </a>
-      </div>
-    </div>
-
-    <!-- Priority Skill Gaps -->
-    <div class="card">
-      <div class="card-header">
-        <div style="display:flex;align-items:center;gap:10px;">
-          <span class="icon-tile icon-tile-amber" style="width:32px;height:32px;">{{ icon('target', 'icon icon-sm') }}</span>
-          <h2 class="card-title" style="font-size:1rem;">Priority Skill Gaps</h2>
-        </div>
-        <a href="{{ url_for('features.skill_gap') }}" style="font-size:0.84rem;font-weight:600;">Details</a>
-      </div>
-      {% if top_gaps %}
-        <div class="tag-list">
-          {% for g in top_gaps %}
-            <span class="tag tag-missing">{{ g }}</span>
-          {% endfor %}
-        </div>
-        <p style="font-size:0.85rem;margin:12px 0 0;">Prioritize these skills in your <a href="{{ url_for('guidance.learning_path') }}" style="font-weight:600;">Learning Path</a>.</p>
-      {% else %}
-        <p style="font-size:0.88rem;margin-bottom:12px;">Run a gap analysis against your target role to surface missing skills.</p>
-        <a href="{{ url_for('features.skill_gap') }}" class="btn btn-secondary btn-sm btn-block">Analyze skill gaps</a>
-      {% endif %}
-    </div>
-
-    <!-- Profile Skills -->
-    <div class="card">
-      <div class="card-header">
-        <div style="display:flex;align-items:center;gap:10px;">
-          <span class="icon-tile icon-tile-blue" style="width:32px;height:32px;">{{ icon('code', 'icon icon-sm') }}</span>
-          <h2 class="card-title" style="font-size:1rem;">Profile Skills</h2>
-        </div>
-        <a href="{{ url_for('career_ai.onboarding') }}" style="font-size:0.84rem;font-weight:600;">Edit</a>
-      </div>
-      {% if profile['profile']['skills'] %}
-        <div class="tag-list">
-          {% for s in profile['profile']['skills'] %}
-            <span class="tag">{{ s }}</span>
-          {% endfor %}
-        </div>
-      {% else %}
-        <p style="font-size:0.88rem;margin:0;">No skills added yet. <a href="{{ url_for('career_ai.onboarding') }}" style="font-weight:600;">Add your skills</a>.</p>
-      {% endif %}
-    </div>
-
-    <!-- Recent Activity -->
-    <div class="card">
-      <div class="card-header">
-        <div style="display:flex;align-items:center;gap:10px;">
-          <span class="icon-tile icon-tile-emerald" style="width:32px;height:32px;">{{ icon('clock', 'icon icon-sm') }}</span>
-          <h2 class="card-title" style="font-size:1rem;">Recent Activity</h2>
-        </div>
-        <a href="{{ url_for('career_ai.insights') }}" style="font-size:0.84rem;font-weight:600;">All insights</a>
-      </div>
-      {% if recent_activities %}
-        <div style="display:flex;flex-direction:column;gap:8px;font-size:0.86rem;">
-          {% for act in recent_activities %}
-            <div style="padding:10px 12px;border-radius:var(--radius-sm);background:var(--bg);border:1px solid var(--border);">
-              <div style="color:var(--ink);font-weight:500;">{{ act.description }}</div>
-              <div style="color:var(--ink-muted);font-size:0.78rem;margin-top:4px;display:flex;align-items:center;justify-content:space-between;">
-                <span class="tabular">{{ act.created_at[:16].replace('T', ' ') }}</span>
-                <span class="badge badge-success tabular" style="padding:2px 8px;font-size:0.72rem;">+{{ act.xp_earned }} XP</span>
-              </div>
-            </div>
-          {% endfor %}
-        </div>
-      {% else %}
-        <p style="font-size:0.86rem;margin:0;">Complete a roadmap step, analyze a resume, or log a check-in to start your activity history.</p>
-      {% endif %}
-    </div>
-  </div>
-</div>
+</section>
 {% endblock %}
 
 {% block scripts %}
 <script>
-(function() {
-  document.querySelectorAll('#dash-roadmap-list .checklist-toggle').forEach(function(btn) {
-    btn.addEventListener('click', async function() {
-      const li = this.closest('.checklist-item');
-      const res = await CA.apiJson('/api/roadmap-step/toggle', {
+(function () {
+  'use strict';
+  document.querySelectorAll('#dash-roadmap-list .checklist-toggle').forEach(function (btn) {
+    btn.addEventListener('click', async function () {
+      var li = this.closest('.checklist-item');
+      var res = await window.CA.apiJson('/api/roadmap-step/toggle', {
         method: 'POST',
         body: { step_key: li.getAttribute('data-step-key'), title: li.getAttribute('data-title') }
       });
       if (res.success) {
         li.classList.toggle('done', res.completed);
-        CA.toast(res.completed ? ('Marked complete (+' + res.xp_earned + ' XP)') : 'Marked incomplete', 'success');
+        btn.setAttribute('aria-pressed', res.completed ? 'true' : 'false');
+        window.CA.toast(res.completed ? 'Marked complete.' : 'Marked incomplete.', 'success');
       } else {
-        CA.toast(res.error || 'Could not update step.', 'error');
+        window.CA.toast(res.error || 'Could not update step.', 'error');
       }
     });
   });
 
-  document.querySelectorAll('#dash-actions-list .checklist-toggle').forEach(function(btn) {
-    btn.addEventListener('click', async function() {
-      const li = this.closest('.checklist-item');
-      const aid = li.getAttribute('data-action-id');
-      const res = await CA.apiJson('/api/action-complete/' + encodeURIComponent(aid), { method: 'POST' });
+  document.querySelectorAll('#dash-actions-list .checklist-toggle').forEach(function (btn) {
+    btn.addEventListener('click', async function () {
+      var li = this.closest('.checklist-item');
+      var aid = li.getAttribute('data-action-id');
+      var res = await window.CA.apiJson('/api/action-complete/' + encodeURIComponent(aid), { method: 'POST' });
       if (res.success) {
         li.classList.add('done');
-        CA.toast('Action completed (+XP added)', 'success');
+        window.CA.toast('Action marked complete.', 'success');
       } else {
-        CA.toast(res.error || 'Could not complete action.', 'error');
+        window.CA.toast(res.error || 'Could not complete action.', 'error');
       }
     });
   });

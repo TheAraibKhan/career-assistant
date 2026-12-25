@@ -173,16 +173,27 @@
 
 {% block scripts %}
 <script>
-(function() {
+document.addEventListener('DOMContentLoaded', function() {
   async function loadUsage() {
     const res = await CA.apiJson('/api/saas/usage');
     if (!res.success || !res.usage) return;
     const u = res.usage;
     document.getElementById('current-tier-label').textContent = (u.tier || 'free').toUpperCase();
-    document.getElementById('usage-box').innerHTML =
-      '<div>Career diagnostics today: <strong class="tabular">' + CA.esc(u.career_analyses.used) + ' / ' + CA.esc(u.career_analyses.limit) + '</strong></div>' +
-      '<div>Resume ATS checks today: <strong class="tabular">' + CA.esc(u.resume_uploads.used) + ' / ' + CA.esc(u.resume_uploads.limit) + '</strong></div>' +
-      '<div>Advisor messages today: <strong class="tabular">' + CA.esc(u.chatbot_messages.used) + ' / ' + CA.esc(u.chatbot_messages.limit) + '</strong></div>';
+    const box = document.getElementById('usage-box');
+    while (box.firstChild) box.removeChild(box.firstChild);
+    [
+      ['Career diagnostics today: ', u.career_analyses.used + ' / ' + u.career_analyses.limit],
+      ['Resume ATS checks today: ', u.resume_uploads.used + ' / ' + u.resume_uploads.limit],
+      ['Advisor messages today: ', u.chatbot_messages.used + ' / ' + u.chatbot_messages.limit]
+    ].forEach(function (pair) {
+      const row = document.createElement('div');
+      row.textContent = pair[0];
+      const strong = document.createElement('strong');
+      strong.className = 'tabular';
+      strong.textContent = String(pair[1]);
+      row.appendChild(strong);
+      box.appendChild(row);
+    });
   }
   loadUsage();
 
@@ -231,6 +242,6 @@
       CA.toast(res.error || 'Could not save feedback.', 'error');
     }
   });
-})();
+});
 </script>
 {% endblock %}

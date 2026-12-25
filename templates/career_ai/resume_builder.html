@@ -111,7 +111,7 @@
     </div>
 
     <div class="resume-paper" id="resume-preview">
-      <p style="color:#71717A;">Your live resume preview updates as you type.</p>
+      <p style="color:var(--muted);">Your live resume preview updates as you type.</p>
     </div>
   </div>
 </div>
@@ -119,7 +119,7 @@
 
 {% block scripts %}
 <script>
-(function() {
+document.addEventListener('DOMContentLoaded', function() {
   const initialDraft = {{ (draft or {})|tojson }};
   const prefill = {{ (prefill_user or {})|tojson }};
 
@@ -182,65 +182,167 @@
     return state;
   }
 
+  function el(tag, attrs, text) {
+    var node = document.createElement(tag);
+    if (attrs) {
+      Object.keys(attrs).forEach(function (k) {
+        if (k === 'style') {
+          node.style.cssText = attrs[k];
+        } else {
+          node.setAttribute(k, String(attrs[k]));
+        }
+      });
+    }
+    if (text !== undefined && text !== null) {
+      node.textContent = String(text);
+    }
+    return node;
+  }
+
+  function clearNode(node) {
+    while (node.firstChild) node.removeChild(node.firstChild);
+  }
+
+  function addFieldInput(parent, cls, idx, key, placeholder, value) {
+    var input = el('input', {
+      'class': 'form-input ' + cls,
+      'data-i': idx,
+      'data-k': key,
+      'placeholder': placeholder
+    });
+    input.value = value || '';
+    parent.appendChild(input);
+    return input;
+  }
+
+  function addFieldTextarea(parent, cls, idx, key, placeholder, value, styleCss) {
+    var ta = el('textarea', {
+      'class': 'form-textarea ' + cls,
+      'style': styleCss || 'margin-top:8px;min-height:64px;',
+      'data-i': idx,
+      'data-k': key,
+      'placeholder': placeholder
+    });
+    ta.value = value || '';
+    parent.appendChild(ta);
+    return ta;
+  }
+
+  function buildEntryCard(title, delAttr, idx) {
+    var card = el('div', { 'class': 'panel-muted', 'style': 'padding:12px;' });
+    var head = el('div', { 'style': 'display:flex;justify-content:space-between;margin-bottom:8px;' });
+    head.appendChild(el('strong', { 'style': 'font-size:0.86rem;' }, title));
+    var rmBtn = el('button', { 'type': 'button', 'class': 'btn btn-ghost btn-sm' }, 'Remove');
+    rmBtn.setAttribute(delAttr, String(idx));
+    head.appendChild(rmBtn);
+    card.appendChild(head);
+    return card;
+  }
+
   function renderDynamicLists() {
     // Experience
-    $('exp-list').innerHTML = state.data.experience.map((exp, i) =>
-      '<div class="panel-muted" style="padding:12px;">'
-      + '<div style="display:flex;justify-content:space-between;margin-bottom:8px;"><strong style="font-size:0.86rem;">Role #' + (i + 1) + '</strong>'
-      + '<button type="button" class="btn btn-ghost btn-sm" data-del-exp="' + i + '">Remove</button></div>'
-      + '<div class="form-row"><input class="form-input exp-f" data-i="' + i + '" data-k="job_title" placeholder="Job title" value="' + CA.esc(exp.job_title || '') + '">'
-      + '<input class="form-input exp-f" data-i="' + i + '" data-k="company" placeholder="Company" value="' + CA.esc(exp.company || '') + '"></div>'
-      + '<div class="form-row" style="margin-top:8px;"><input class="form-input exp-f" data-i="' + i + '" data-k="start_date" placeholder="Start (e.g. Jun 2024)" value="' + CA.esc(exp.start_date || '') + '">'
-      + '<input class="form-input exp-f" data-i="' + i + '" data-k="end_date" placeholder="End (e.g. Present)" value="' + CA.esc(exp.end_date || '') + '"></div>'
-      + '<textarea class="form-textarea exp-f" style="margin-top:8px;min-height:64px;" data-i="' + i + '" data-k="description" placeholder="Bullet points with action verbs and metrics...">' + CA.esc(exp.description || '') + '</textarea>'
-      + '</div>'
-    ).join('') || '<p style="font-size:0.86rem;margin:0;">No experience entries yet. Click "+ Add role".</p>';
+    var expHost = $('exp-list');
+    clearNode(expHost);
+    if (!state.data.experience.length) {
+      expHost.appendChild(el('p', { 'style': 'font-size:0.86rem;margin:0;' }, 'No experience entries yet. Click "+ Add role".'));
+    } else {
+      state.data.experience.forEach(function (exp, i) {
+        var card = buildEntryCard('Role #' + (i + 1), 'data-del-exp', i);
+        var row1 = el('div', { 'class': 'form-row' });
+        addFieldInput(row1, 'exp-f', i, 'job_title', 'Job title', exp.job_title);
+        addFieldInput(row1, 'exp-f', i, 'company', 'Company', exp.company);
+        card.appendChild(row1);
+        var row2 = el('div', { 'class': 'form-row', 'style': 'margin-top:8px;' });
+        addFieldInput(row2, 'exp-f', i, 'start_date', 'Start (e.g. Jun 2024)', exp.start_date);
+        addFieldInput(row2, 'exp-f', i, 'end_date', 'End (e.g. Present)', exp.end_date);
+        card.appendChild(row2);
+        addFieldTextarea(card, 'exp-f', i, 'description', 'Bullet points with action verbs and metrics...', exp.description);
+        expHost.appendChild(card);
+      });
+    }
 
     // Projects
-    $('proj-list').innerHTML = state.data.projects.map((pr, i) =>
-      '<div class="panel-muted" style="padding:12px;">'
-      + '<div style="display:flex;justify-content:space-between;margin-bottom:8px;"><strong style="font-size:0.86rem;">Project #' + (i + 1) + '</strong>'
-      + '<button type="button" class="btn btn-ghost btn-sm" data-del-proj="' + i + '">Remove</button></div>'
-      + '<div class="form-row"><input class="form-input proj-f" data-i="' + i + '" data-k="title" placeholder="Project title" value="' + CA.esc(pr.title || '') + '">'
-      + '<input class="form-input proj-f" data-i="' + i + '" data-k="tech_stack" placeholder="Tech stack (Python, SQL...)" value="' + CA.esc(pr.tech_stack || '') + '"></div>'
-      + '<textarea class="form-textarea proj-f" style="margin-top:8px;min-height:64px;" data-i="' + i + '" data-k="description" placeholder="What you built and measurable outcome...">' + CA.esc(pr.description || '') + '</textarea>'
-      + '<div class="form-row" style="margin-top:8px;"><input class="form-input proj-f" data-i="' + i + '" data-k="github_link" placeholder="GitHub URL" value="' + CA.esc(pr.github_link || '') + '">'
-      + '<input class="form-input proj-f" data-i="' + i + '" data-k="demo_link" placeholder="Live demo URL" value="' + CA.esc(pr.demo_link || '') + '"></div>'
-      + '</div>'
-    ).join('') || '<p style="font-size:0.86rem;margin:0;">No projects added yet. Click "+ Add project".</p>';
+    var projHost = $('proj-list');
+    clearNode(projHost);
+    if (!state.data.projects.length) {
+      projHost.appendChild(el('p', { 'style': 'font-size:0.86rem;margin:0;' }, 'No projects added yet. Click "+ Add project".'));
+    } else {
+      state.data.projects.forEach(function (pr, i) {
+        var card = buildEntryCard('Project #' + (i + 1), 'data-del-proj', i);
+        var row1 = el('div', { 'class': 'form-row' });
+        addFieldInput(row1, 'proj-f', i, 'title', 'Project title', pr.title);
+        addFieldInput(row1, 'proj-f', i, 'tech_stack', 'Tech stack (Python, SQL...)', pr.tech_stack);
+        card.appendChild(row1);
+        addFieldTextarea(card, 'proj-f', i, 'description', 'What you built and measurable outcome...', pr.description);
+        var row2 = el('div', { 'class': 'form-row', 'style': 'margin-top:8px;' });
+        addFieldInput(row2, 'proj-f', i, 'github_link', 'GitHub URL', pr.github_link);
+        addFieldInput(row2, 'proj-f', i, 'demo_link', 'Live demo URL', pr.demo_link);
+        card.appendChild(row2);
+        projHost.appendChild(card);
+      });
+    }
 
     // Education
-    $('edu-list').innerHTML = state.data.education.map((ed, i) =>
-      '<div class="panel-muted" style="padding:12px;">'
-      + '<div style="display:flex;justify-content:space-between;margin-bottom:8px;"><strong style="font-size:0.86rem;">Education #' + (i + 1) + '</strong>'
-      + '<button type="button" class="btn btn-ghost btn-sm" data-del-edu="' + i + '">Remove</button></div>'
-      + '<div class="form-row"><input class="form-input edu-f" data-i="' + i + '" data-k="degree" placeholder="Degree (e.g. B.Tech)" value="' + CA.esc(ed.degree || '') + '">'
-      + '<input class="form-input edu-f" data-i="' + i + '" data-k="major" placeholder="Major (e.g. Computer Science)" value="' + CA.esc(ed.major || '') + '"></div>'
-      + '<div class="form-row-3" style="margin-top:8px;"><input class="form-input edu-f" data-i="' + i + '" data-k="school" placeholder="University / School" value="' + CA.esc(ed.school || '') + '">'
-      + '<input class="form-input edu-f" data-i="' + i + '" data-k="graduation_year" placeholder="Graduation year" value="' + CA.esc(ed.graduation_year || '') + '">'
-      + '<input class="form-input edu-f" data-i="' + i + '" data-k="gpa" placeholder="GPA / CGPA (optional)" value="' + CA.esc(ed.gpa || '') + '"></div>'
-      + '</div>'
-    ).join('') || '<p style="font-size:0.86rem;margin:0;">No education added yet. Click "+ Add degree".</p>';
+    var eduHost = $('edu-list');
+    clearNode(eduHost);
+    if (!state.data.education.length) {
+      eduHost.appendChild(el('p', { 'style': 'font-size:0.86rem;margin:0;' }, 'No education added yet. Click "+ Add degree".'));
+    } else {
+      state.data.education.forEach(function (ed, i) {
+        var card = buildEntryCard('Education #' + (i + 1), 'data-del-edu', i);
+        var row1 = el('div', { 'class': 'form-row' });
+        addFieldInput(row1, 'edu-f', i, 'degree', 'Degree (e.g. B.Tech)', ed.degree);
+        addFieldInput(row1, 'edu-f', i, 'major', 'Major (e.g. Computer Science)', ed.major);
+        card.appendChild(row1);
+        var row2 = el('div', { 'class': 'form-row-3', 'style': 'margin-top:8px;' });
+        addFieldInput(row2, 'edu-f', i, 'school', 'University / School', ed.school);
+        addFieldInput(row2, 'edu-f', i, 'graduation_year', 'Graduation year', ed.graduation_year);
+        addFieldInput(row2, 'edu-f', i, 'gpa', 'GPA / CGPA (optional)', ed.gpa);
+        card.appendChild(row2);
+        eduHost.appendChild(card);
+      });
+    }
 
     // Bind dynamic field listeners
-    document.querySelectorAll('.exp-f').forEach(el => el.addEventListener('input', function() {
-      state.data.experience[+this.dataset.i][this.dataset.k] = this.value; schedulePreview();
-    }));
-    document.querySelectorAll('.proj-f').forEach(el => el.addEventListener('input', function() {
-      state.data.projects[+this.dataset.i][this.dataset.k] = this.value; schedulePreview();
-    }));
-    document.querySelectorAll('.edu-f').forEach(el => el.addEventListener('input', function() {
-      state.data.education[+this.dataset.i][this.dataset.k] = this.value; schedulePreview();
-    }));
-    document.querySelectorAll('[data-del-exp]').forEach(el => el.addEventListener('click', function() {
-      state.data.experience.splice(+this.dataset.delExp, 1); renderDynamicLists(); schedulePreview();
-    }));
-    document.querySelectorAll('[data-del-proj]').forEach(el => el.addEventListener('click', function() {
-      state.data.projects.splice(+this.dataset.delProj, 1); renderDynamicLists(); schedulePreview();
-    }));
-    document.querySelectorAll('[data-del-edu]').forEach(el => el.addEventListener('click', function() {
-      state.data.education.splice(+this.dataset.delEdu, 1); renderDynamicLists(); schedulePreview();
-    }));
+    document.querySelectorAll('.exp-f').forEach(function (node) {
+      node.addEventListener('input', function () {
+        state.data.experience[+this.dataset.i][this.dataset.k] = this.value;
+        schedulePreview();
+      });
+    });
+    document.querySelectorAll('.proj-f').forEach(function (node) {
+      node.addEventListener('input', function () {
+        state.data.projects[+this.dataset.i][this.dataset.k] = this.value;
+        schedulePreview();
+      });
+    });
+    document.querySelectorAll('.edu-f').forEach(function (node) {
+      node.addEventListener('input', function () {
+        state.data.education[+this.dataset.i][this.dataset.k] = this.value;
+        schedulePreview();
+      });
+    });
+    document.querySelectorAll('[data-del-exp]').forEach(function (node) {
+      node.addEventListener('click', function () {
+        state.data.experience.splice(+this.dataset.delExp, 1);
+        renderDynamicLists();
+        schedulePreview();
+      });
+    });
+    document.querySelectorAll('[data-del-proj]').forEach(function (node) {
+      node.addEventListener('click', function () {
+        state.data.projects.splice(+this.dataset.delProj, 1);
+        renderDynamicLists();
+        schedulePreview();
+      });
+    });
+    document.querySelectorAll('[data-del-edu]').forEach(function (node) {
+      node.addEventListener('click', function () {
+        state.data.education.splice(+this.dataset.delEdu, 1);
+        renderDynamicLists();
+        schedulePreview();
+      });
+    });
   }
 
   let previewTimer = null;
@@ -260,17 +362,30 @@
     $('val-score-badge').textContent = v.completeness + '% ready';
     $('val-bar').style.width = v.completeness + '%';
     const tips = (v.next_steps || []).slice(0, 3);
-    $('val-feedback').innerHTML = tips.length
-      ? '<strong>Suggested next fixes:</strong> ' + tips.map(CA.esc).join(' &middot; ')
-      : '<span style="color:var(--success);">All core sections look complete and ATS-ready.</span>';
+    const fb = $('val-feedback');
+    clearNode(fb);
+    if (tips.length) {
+      fb.appendChild(el('strong', null, 'Suggested next fixes: '));
+      fb.appendChild(document.createTextNode(tips.join(' · ')));
+    } else {
+      fb.appendChild(el('span', { 'style': 'color:var(--moss);' }, 'All core sections look complete and ATS-ready.'));
+    }
 
-    // Render body content cleanly inside preview pane (strip outer html/body wrapper for inline embedding)
+    // Render server-generated preview cleanly via DOMParser (no innerHTML)
     const rawHtml = res.preview_html || '';
     const bodyMatch = rawHtml.match(/<body[^>]*>([\s\S]*?)<\/body>/i);
     const styleMatch = rawHtml.match(/<style[^>]*>([\s\S]*?)<\/style>/i);
     const innerCss = styleMatch ? styleMatch[1].replace(/body\s*\{[^}]*\}/i, '') : '';
     const innerBody = bodyMatch ? bodyMatch[1] : rawHtml;
-    $('resume-preview').innerHTML = '<style>' + innerCss + '</style>' + innerBody;
+    const parsed = new DOMParser().parseFromString('<!doctype html><body>' + innerBody + '</body>', 'text/html');
+    const preview = $('resume-preview');
+    clearNode(preview);
+    if (innerCss) {
+      preview.appendChild(el('style', null, innerCss));
+    }
+    Array.from(parsed.body.childNodes).forEach(function (child) {
+      preview.appendChild(document.importNode(child, true));
+    });
   }
 
   $('add-exp-btn').addEventListener('click', () => { state.data.experience.push({ job_title: '', company: '', start_date: '', end_date: '', description: '' }); renderDynamicLists(); });
@@ -319,6 +434,6 @@
   $('export-html-btn').addEventListener('click', () => downloadExport('html'));
 
   syncInputsFromState();
-})();
+});
 </script>
 {% endblock %}

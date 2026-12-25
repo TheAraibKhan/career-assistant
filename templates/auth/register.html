@@ -1,88 +1,99 @@
 {% extends 'base.html' %}
-{% from 'partials/icons.html' import icon %}
 
-{% block title %}Create Account — Career Assistant{% endblock %}
+{% block title %}Create an account — Career Assistant{% endblock %}
 
 {% block content %}
-<div class="auth-split">
-  <!-- Deep Navy Editorial Showcase Left Panel -->
-  <div class="auth-showcase">
-    <div>
-      <span class="badge badge-navy badge-dot" style="margin-bottom:16px;">Free Explorer Account</span>
-      <h2>Build a clear, measurable path to your next role.</h2>
-      <p style="margin-top:10px;font-size:0.95rem;">No generic advice and no lock-in. Set your target role in 2 minutes and unlock every core workspace tool free.</p>
-    </div>
+<section class="auth-section" aria-labelledby="auth-heading">
+  <div class="container">
+    <div class="auth-desk">
+      <div class="auth-stack">
+        <div class="auth-sheet-back" aria-hidden="true"></div>
+        <div class="auth-sheet">
+          <div class="auth-sheet-head">
+            <h1 id="auth-heading">Create an account</h1>
+            <p>Save your ATS scores and track improvements across drafts.</p>
+          </div>
 
-    <div class="auth-preview-box">
-      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;">
-        <span style="font-family:var(--font-display);font-weight:800;font-size:0.92rem;color:#0F172A;">Included in Free Tier</span>
-        <span class="badge badge-accent">Explorer · $0</span>
-      </div>
-      <div style="display:grid;grid-template-columns:repeat(2,1fr);gap:10px;font-size:0.82rem;">
-        <div style="background:#EEF4FF;padding:10px;border-radius:10px;">
-          <strong style="color:#1D4ED8;display:block;">5 ATS checks / day</strong>
-          <span style="color:#475569;">PDF, DOCX &amp; text</span>
-        </div>
-        <div style="background:#ECFDF5;padding:10px;border-radius:10px;">
-          <strong style="color:#059669;display:block;">Full roadmaps</strong>
-          <span style="color:#475569;">30/60/90-day steps</span>
-        </div>
-        <div style="background:#F5F3FF;padding:10px;border-radius:10px;">
-          <strong style="color:#7C3AED;display:block;">Resume Builder</strong>
-          <span style="color:#475569;">Real PDF export</span>
-        </div>
-        <div style="background:#FFFBEB;padding:10px;border-radius:10px;">
-          <strong style="color:#D97706;display:block;">50 advisor chats</strong>
-          <span style="color:#475569;">Grounded in profile</span>
-        </div>
-      </div>
-    </div>
+          {% with messages = get_flashed_messages(with_categories=true) %}
+            {% if messages %}
+              {% for category, msg in messages %}
+                <div class="flash-alert{% if category == 'success' %} flash-alert-success{% endif %}" role="alert">{{ msg }}</div>
+              {% endfor %}
+            {% endif %}
+          {% endwith %}
 
-    <div style="display:flex;align-items:center;gap:10px;font-size:0.84rem;color:#CBD5E1;">
-      <span style="color:#34D399;">{{ icon('shield', 'icon icon-sm') }}</span>
-      Your data stays private. Export or permanently delete anytime.
+          {% if error %}
+            <div class="flash-alert" role="alert">{{ error }}</div>
+          {% endif %}
+
+          <form method="POST" action="{{ url_for('auth.register') }}" class="form-stack">
+            <div class="form-group">
+              <label class="form-label" for="full_name">Full name</label>
+              <input
+                type="text"
+                id="full_name"
+                name="full_name"
+                class="form-input"
+                required
+                minlength="2"
+                maxlength="100"
+                autocomplete="name"
+                value="{{ form_data.full_name if form_data else '' }}"
+                placeholder="Asha Rao"
+              >
+            </div>
+
+            <div class="form-group">
+              <label class="form-label" for="email">Email address</label>
+              <input
+                type="email"
+                id="email"
+                name="email"
+                class="form-input"
+                required
+                autocomplete="email"
+                value="{{ form_data.email if form_data else '' }}"
+                placeholder="you@example.com"
+              >
+            </div>
+
+            <div class="form-group">
+              <label class="form-label" for="password">Password</label>
+              <input
+                type="password"
+                id="password"
+                name="password"
+                class="form-input"
+                required
+                minlength="8"
+                autocomplete="new-password"
+                placeholder="At least 8 characters"
+              >
+            </div>
+
+            <div class="form-group">
+              <label class="form-label" for="confirm_password">Confirm password</label>
+              <input
+                type="password"
+                id="confirm_password"
+                name="confirm_password"
+                class="form-input"
+                required
+                minlength="8"
+                autocomplete="new-password"
+                placeholder="Re-enter your password"
+              >
+            </div>
+
+            <button type="submit" class="btn btn-primary btn-block">Create account</button>
+          </form>
+
+          <div class="auth-footer-note">
+            Already have an account? <a href="{{ url_for('auth.login') }}">Sign in</a>
+          </div>
+        </div>
+      </div>
     </div>
   </div>
-
-  <!-- Crisp Elevated Registration Panel -->
-  <div class="auth-form-panel">
-    <div style="margin-bottom:20px;">
-      <span class="icon-tile icon-tile-emerald" style="margin-bottom:14px;">{{ icon('zap', 'icon icon-lg') }}</span>
-      <h1 style="font-size:1.65rem;margin-bottom:6px;">Create your free account</h1>
-      <p style="font-size:0.92rem;margin:0;">Start with a resume diagnostic, skill roadmap, and clean PDF resume.</p>
-    </div>
-
-    {% if error %}
-      <div class="alert alert-error" role="alert">{{ error }}</div>
-    {% endif %}
-
-    <form method="POST" action="{{ url_for('auth.register') }}">
-      <div class="form-group">
-        <label class="form-label" for="full_name">Full name</label>
-        <input type="text" id="full_name" name="full_name" class="form-input" required minlength="2" maxlength="100" autocomplete="name" value="{{ form_data.full_name if form_data else '' }}" placeholder="Aarav Kumar">
-      </div>
-      <div class="form-group">
-        <label class="form-label" for="email">Email address</label>
-        <input type="email" id="email" name="email" class="form-input" required autocomplete="email" value="{{ form_data.email if form_data else '' }}" placeholder="you@example.com">
-      </div>
-      <div class="form-group">
-        <label class="form-label" for="password">Password</label>
-        <input type="password" id="password" name="password" class="form-input" required minlength="8" autocomplete="new-password" placeholder="At least 8 characters">
-      </div>
-      <div class="form-group">
-        <label class="form-label" for="confirm_password">Confirm password</label>
-        <input type="password" id="confirm_password" name="confirm_password" class="form-input" required minlength="8" autocomplete="new-password" placeholder="Re-enter your password">
-      </div>
-      <button type="submit" class="btn btn-primary btn-block btn-lg" style="margin-top:6px;">Create free account {{ icon('arrow-right', 'icon icon-sm') }}</button>
-    </form>
-
-    <p style="margin-top:14px;font-size:0.8rem;color:var(--ink-muted);text-align:center;">
-      By registering, you agree to our <a href="{{ url_for('terms') }}">Terms</a> and <a href="{{ url_for('privacy') }}">Privacy Policy</a>.
-    </p>
-
-    <div style="margin-top:14px;padding-top:14px;border-top:1px solid var(--border);text-align:center;font-size:0.9rem;color:var(--ink-secondary);">
-      Already have an account? <a href="{{ url_for('auth.login') }}" style="font-weight:700;">Sign in</a>
-    </div>
-  </div>
-</div>
+</section>
 {% endblock %}
