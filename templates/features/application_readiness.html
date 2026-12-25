@@ -17,6 +17,7 @@
       <h2 class="card-title">Check Role &amp; Job Description Fit</h2>
     </div>
     <form method="POST" action="{{ url_for('features.application_readiness') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
       <div class="form-group">
         <label class="form-label" for="target_role">Role title</label>
         <input type="text" id="target_role" name="target_role" class="form-input" value="{{ result.target_role if result else active_role.title }}" required>

@@ -20,6 +20,7 @@
       <h2 class="card-title">This Week's Reflection</h2>
     </div>
     <form method="POST" action="{{ url_for('features.weekly_checkin') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
       <div class="form-group">
         <label class="form-label" for="areas_of_progress">What did you complete or ship this week?</label>
         <textarea id="areas_of_progress" name="areas_of_progress" class="form-textarea" required placeholder="e.g. Finished SQL window functions module and fixed 3 resume bullets...">{{ this_week.areas_of_progress if this_week else '' }}</textarea>

@@ -6,7 +6,7 @@
 {% set first_name = user_name.split(' ')[0] if user_name else 'there' %}
 {% set has_server_check = (resume_data and resume_data.ats_score and resume_data.ats_score > 0) %}
 {% set server_recs = resume_data.recommendations if (resume_data and resume_data.recommendations) else [] %}
-{% set next_fix_text = server_recs[0] if server_recs else (('Strengthen priority gap: ' ~ top_gaps[0]) if top_gaps else 'Run a resume check to receive your first editorial fix.') %}
+{% set next_fix_text = server_recs[0] if server_recs else (('Strengthen priority gap: ' ~ top_gaps[0]) if top_gaps else 'Check your resume to see your first fix.') %}
 
 <section class="dash-section"
          id="dashboard-root"
@@ -18,8 +18,8 @@
   <div class="container">
     <header class="dash-top">
       <div>
-        <h1>{{ first_name }}&rsquo;s desk</h1>
-        <p>Review your latest ATS score, best recent check, and next fix.</p>
+        <h1>Your next step</h1>
+        <p>See your latest resume score and what to work on next.</p>
       </div>
       <div id="dash-header-cta"{% if not has_server_check %} hidden{% endif %}>
         <a href="{{ url_for('career_ai.resume_lab') }}" class="btn btn-primary">Check a resume</a>

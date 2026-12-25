@@ -24,6 +24,7 @@
         <span class="badge badge-accent">{{ user.tier|capitalize }} plan</span>
       </div>
       <form method="POST" action="{{ url_for('auth.profile') }}" enctype="multipart/form-data">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         <input type="hidden" name="action" value="update_profile">
         <div class="form-row">
           <div class="form-group">
@@ -67,6 +68,7 @@
         <h2 class="card-title">Workspace Preferences</h2>
       </div>
       <form method="POST" action="{{ url_for('auth.profile') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         <input type="hidden" name="action" value="update_preferences">
         <div class="form-row">
           <div class="form-group">
@@ -102,6 +104,7 @@
         <h2 class="card-title">Change Password</h2>
       </div>
       <form method="POST" action="{{ url_for('auth.profile') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         <input type="hidden" name="action" value="change_password">
         <div class="form-group">
           <label class="form-label" for="current_password">Current password</label>
@@ -150,6 +153,7 @@
     <div class="card">
       <h3 style="margin-bottom:8px;">Share feedback</h3>
       <form id="feedback-form">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         <div class="form-group">
           <label class="form-label" for="fb-rating">Rating</label>
           <select id="fb-rating" class="form-select">

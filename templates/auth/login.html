@@ -26,8 +26,9 @@
             <div class="flash-alert" role="alert">{{ error }}</div>
           {% endif %}
 
-          <form method="POST" action="{{ url_for('auth.login') }}" class="form-stack">
-            {% if next_url %}
+      <form method="POST" action="{{ url_for('auth.login') }}" class="form-stack">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        {% if next_url %}
               <input type="hidden" name="next" value="{{ next_url }}">
             {% endif %}
 

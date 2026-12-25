@@ -263,11 +263,21 @@
     }, 3200);
   }
 
+  function getCsrfToken() {
+    var meta = document.querySelector('meta[name="csrf-token"]');
+    return meta ? meta.getAttribute('content') || '' : '';
+  }
+
   async function apiJson(url, opts) {
     opts = opts || {};
+    var method = String(opts.method || 'GET').toUpperCase();
     var headers = Object.assign({ Accept: 'application/json' }, opts.headers || {});
+    if (method !== 'GET' && method !== 'HEAD' && !headers['X-CSRFToken'] && !headers['X-CSRF-Token']) {
+      var token = getCsrfToken();
+      if (token) headers['X-CSRFToken'] = token;
+    }
     var fetchOpts = {
-      method: opts.method || 'GET',
+      method: method,
       headers: headers,
       credentials: 'same-origin'
     };
@@ -316,10 +326,28 @@
     }
   }
 
+  function initCsrfForms() {
+    var token = getCsrfToken();
+    if (!token) return;
+    var forms = document.querySelectorAll('form');
+    forms.forEach(function (form) {
+      var method = (form.getAttribute('method') || 'GET').toUpperCase();
+      if (method !== 'POST') return;
+      if (!form.querySelector('input[name="csrf_token"]')) {
+        var inp = document.createElement('input');
+        inp.type = 'hidden';
+        inp.name = 'csrf_token';
+        inp.value = token;
+        form.appendChild(inp);
+      }
+    });
+  }
+
   window.CA = {
     esc: esc,
     toast: toast,
     apiJson: apiJson,
+    csrfToken: getCsrfToken,
     clearLocalUserCache: clearLocalUserCache
   };
 
@@ -591,6 +619,7 @@
 
   /* Boot on DOMContentLoaded */
   document.addEventListener('DOMContentLoaded', function () {
+    initCsrfForms();
     initThemeToggle();
     initHeroScoreCounter();
     initHeroPointerTilt();

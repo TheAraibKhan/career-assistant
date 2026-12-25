@@ -412,7 +412,7 @@ document.addEventListener('DOMContentLoaded', function() {
     collectData();
     const resp = await fetch('/app/resume-builder/export', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', 'X-CSRFToken': CA.csrfToken() },
       body: JSON.stringify({ data: state.data, template_id: state.template_id, format: fmt })
     });
     if (!resp.ok) { CA.toast('Export failed.', 'error'); return; }

@@ -12,6 +12,7 @@
   </div>
   <div class="page-actions">
     <form method="POST" action="{{ url_for('guidance.learning_path') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
       <button type="submit" class="btn btn-secondary btn-sm">Regenerate from latest gaps</button>
     </form>
     <a href="{{ url_for('guidance.actions') }}" class="btn btn-primary btn-sm">Open Action Plan</a>
@@ -53,6 +54,7 @@
   <div class="empty-state">
     <p style="margin-bottom:12px;">No learning path generated yet.</p>
     <form method="POST" action="{{ url_for('guidance.learning_path') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
       <button type="submit" class="btn btn-primary btn-sm">Generate my learning path</button>
     </form>
   </div>

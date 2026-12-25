@@ -26,8 +26,9 @@
             <div class="flash-alert" role="alert">{{ error }}</div>
           {% endif %}
 
-          <form method="POST" action="{{ url_for('auth.register') }}" class="form-stack">
-            <div class="form-group">
+      <form method="POST" action="{{ url_for('auth.register') }}" class="form-stack">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="form-group">
               <label class="form-label" for="full_name">Full name</label>
               <input
                 type="text"

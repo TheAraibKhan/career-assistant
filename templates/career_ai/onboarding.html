@@ -17,6 +17,7 @@
 <div class="container-narrow" style="padding:0;">
   <div class="card">
     <form id="onboarding-form">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
       <div class="form-group">
         <label class="form-label">What stage are you currently in?</label>
         <div class="checkbox-grid">

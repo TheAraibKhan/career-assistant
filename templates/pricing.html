@@ -32,7 +32,7 @@
           {% if current_user %}
             <a href="{{ url_for('auth.profile') }}" class="btn btn-secondary btn-block">Manage in Account</a>
           {% else %}
-            <a href="{{ url_for('auth.register') }}" class="btn btn-secondary btn-block">Get started</a>
+            <a href="{{ url_for('auth.register') }}" class="btn btn-secondary btn-block">Create an account</a>
           {% endif %}
         </div>
       </div>
@@ -57,7 +57,7 @@
           {% if current_user %}
             <a href="{{ url_for('auth.profile') }}#plan" class="btn btn-primary btn-block">Switch to Builder</a>
           {% else %}
-            <a href="{{ url_for('auth.register') }}" class="btn btn-primary btn-block">Get started</a>
+            <a href="{{ url_for('auth.register') }}" class="btn btn-primary btn-block">Create an account</a>
           {% endif %}
         </div>
       </div>
@@ -82,7 +82,7 @@
           {% if current_user %}
             <a href="{{ url_for('auth.profile') }}#plan" class="btn btn-secondary btn-block">Switch to Mentor</a>
           {% else %}
-            <a href="{{ url_for('auth.register') }}" class="btn btn-secondary btn-block">Get started</a>
+            <a href="{{ url_for('auth.register') }}" class="btn btn-secondary btn-block">Create an account</a>
           {% endif %}
         </div>
       </div>

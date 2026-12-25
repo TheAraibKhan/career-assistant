@@ -12,6 +12,7 @@
   </div>
   <div class="page-actions">
     <form method="POST" action="{{ url_for('features.skill_gap') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
       <input type="hidden" name="action" value="recalculate">
       <button type="submit" class="btn btn-secondary btn-sm">Recalculate gaps</button>
     </form>

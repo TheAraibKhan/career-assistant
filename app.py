@@ -2,9 +2,10 @@
 import os
 from datetime import timedelta
 from flask import Flask, render_template, request, jsonify, send_from_directory, g
+from flask_wtf.csrf import CSRFError, CSRFProtect
 
 import config
-from database.db import init_db
+from database.db import init_db, close_db
 from database.models import create_table
 from services.auth_service import (
     get_authenticated_user_id, get_user_by_id, get_safe_user_dict
@@ -37,6 +38,44 @@ def create_app():
     init_db()
     with app.app_context():
         create_table()
+    app.teardown_appcontext(close_db)
+
+    # CSRF protection via Flask-WTF (enabled in development & production;
+    # default Flask TESTING=True skips checks unless WTF_CSRF_ENABLED=True is set explicitly)
+    app.config.setdefault('WTF_CSRF_ENABLED', None)
+    app.config['WTF_CSRF_CHECK_DEFAULT'] = False
+    app.config['WTF_CSRF_SSL_STRICT'] = False
+    csrf = CSRFProtect()
+    csrf.init_app(app)
+    app.extensions['csrf'] = csrf
+
+    @app.before_request
+    def enforce_csrf():
+        enabled = app.config.get('WTF_CSRF_ENABLED')
+        if enabled is None:
+            enabled = not app.config.get('TESTING', False)
+        if not enabled:
+            return
+        prev = app.config.get('WTF_CSRF_ENABLED')
+        app.config['WTF_CSRF_ENABLED'] = True
+        try:
+            csrf.protect(apply_exemptions=True)
+        finally:
+            app.config['WTF_CSRF_ENABLED'] = prev
+
+    @app.errorhandler(CSRFError)
+    def handle_csrf_error(e):
+        msg = 'Your form expired or is missing a security token. Refresh the page and try again.'
+        wants_json = (
+            request.path.startswith('/api/')
+            or request.path == '/contact/submit'
+            or request.is_json
+            or request.headers.get('X-CSRFToken') is not None
+            or 'application/json' in (request.headers.get('Accept') or '')
+        )
+        if wants_json:
+            return jsonify({'success': False, 'error': msg}), 400
+        return render_template('errors/csrf.html', reason=msg), 400
 
     # Register blueprints
     from routes.auth_routes import auth_bp
@@ -81,8 +120,7 @@ def create_app():
         else:
             response.headers.setdefault('Cache-Control', 'no-store, no-cache, must-revalidate, max-age=0')
             response.headers.setdefault('X-Content-Type-Options', 'nosniff')
-            if config.IS_PRODUCTION:
-                response.headers.setdefault('X-Frame-Options', 'SAMEORIGIN')
+            response.headers.setdefault('X-Frame-Options', 'SAMEORIGIN')
             response.headers.setdefault('Referrer-Policy', 'strict-origin-when-cross-origin')
         return response
 

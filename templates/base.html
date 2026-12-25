@@ -3,8 +3,9 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>{% block title %}Career Assistant — ATS Resume Checker{% endblock %}</title>
-  <meta name="description" content="{% block meta_description %}Check your resume the way a recruiter and ATS parser read it. Get a clear ATS score and concrete editorial fixes in seconds.{% endblock %}">
+  <title>{% block title %}Career Assistant — Career Guide for Students{% endblock %}</title>
+  <meta name="description" content="{% block meta_description %}Choose a job role, check your resume and get a short plan for the skills you are missing.{% endblock %}">
+  <meta name="csrf-token" content="{{ csrf_token() }}">
   <link rel="icon" type="image/svg+xml" href="{{ url_for('favicon') }}">
   <link rel="preload" href="{{ url_for('static', filename='fonts/fraunces-latin-wght-normal.woff2') }}" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="{{ url_for('static', filename='fonts/inter-latin-400-normal.woff2') }}" as="font" type="font/woff2" crossorigin>
@@ -45,10 +46,11 @@
 
         {% if current_user %}
           <form method="POST" action="{{ url_for('auth.logout') }}" class="header-signout-form">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
             <button type="submit" class="btn btn-secondary btn-sm">Sign out</button>
           </form>
         {% else %}
-          <a href="{{ url_for('auth.register') }}" class="btn btn-primary btn-sm">Get started</a>
+          <a href="{{ url_for('auth.register') }}" class="btn btn-primary btn-sm">Start my plan</a>
         {% endif %}
       </div>
     </div>
@@ -61,7 +63,7 @@
   <footer class="site-footer">
     <div class="container footer-quiet">
       <a class="footer-brand" href="{{ url_for('home') }}">Career Assistant</a>
-      <p class="footer-line">An ATS resume checker that shows you what recruiters and parsers read.</p>
+      <p class="footer-line">Career Assistant: a study and job-readiness guide for students.</p>
     </div>
   </footer>
 

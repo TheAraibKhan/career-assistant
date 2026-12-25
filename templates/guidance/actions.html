@@ -12,6 +12,7 @@
   </div>
   <div class="page-actions">
     <form method="POST" action="{{ url_for('guidance.actions') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
       <button type="submit" class="btn btn-secondary btn-sm">Refresh pending actions</button>
     </form>
     <a href="{{ url_for('career_ai.dashboard') }}" class="btn btn-primary btn-sm">Back to Dashboard</a>

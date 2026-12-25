@@ -36,3 +36,4 @@ def close_db(e=None):
     db = getattr(g, '_database', None)
     if db is not None:
         db.close()
+        g._database = None

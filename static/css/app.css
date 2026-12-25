@@ -326,7 +326,7 @@ main#content {
   line-height: 1.2;
   text-decoration: none;
   cursor: pointer;
-  transition: transform 150ms var(--ease-editorial), opacity 150ms var(--ease-editorial);
+  transition: opacity 150ms var(--ease-editorial);
 }
 
 .btn:disabled {
@@ -344,11 +344,6 @@ main#content {
   background: var(--cobalt-hover);
   border-color: var(--cobalt-hover);
   color: var(--on-cobalt);
-  transform: translateY(-1px);
-}
-
-.btn-primary:active:not(:disabled) {
-  transform: translateY(0);
 }
 
 .btn-secondary {
@@ -360,7 +355,21 @@ main#content {
 .btn-secondary:hover:not(:disabled) {
   border-color: var(--ink);
   color: var(--ink);
-  transform: translateY(-1px);
+}
+
+.btn-danger {
+  background: var(--red);
+  color: var(--sheet);
+  border-color: var(--red);
+}
+
+.btn-danger:hover:not(:disabled) {
+  opacity: 0.92;
+}
+
+.btn-danger:focus-visible {
+  outline: 3px solid var(--red);
+  outline-offset: 2px;
 }
 
 .btn-on-ink {
@@ -372,7 +381,6 @@ main#content {
 .btn-on-ink:hover:not(:disabled) {
   color: var(--ink);
   opacity: 0.92;
-  transform: translateY(-1px);
 }
 
 .btn-on-ink:focus-visible {
@@ -423,7 +431,6 @@ main#content {
   border-radius: var(--radius-control);
   color: var(--muted);
   cursor: pointer;
-  transition: transform 150ms var(--ease-editorial), opacity 150ms var(--ease-editorial);
 }
 
 .icon-btn:hover {
@@ -593,7 +600,9 @@ main#content {
 }
 
 .hero-copy h1 {
-  max-width: 14ch;
+  font-size: clamp(2.25rem, 4.4vw, 3.35rem);
+  line-height: 1.08;
+  max-width: 18ch;
 }
 
 .hero-support {
@@ -1411,7 +1420,7 @@ main#content {
 }
 
 /* =====================================================================
-   PHASE 6: Resume Check (Paper Tray + Editor's Report)
+   PHASE 6: Resume Check (Paper Tray + Resume Report)
    ===================================================================== */
 
 .resume-check-section {
@@ -1526,7 +1535,7 @@ main#content {
   font-weight: 600;
 }
 
-/* Editor's Report Sheet */
+/* Resume Report Sheet */
 .report-sheet {
   background: var(--sheet);
   border: 1px solid var(--rule);
@@ -2197,6 +2206,294 @@ table.editorial-table tr:last-child td {
   margin-top: 4px;
 }
 
+.stat-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 8px;
+}
+
+.stat-card.accent-blue,
+.card-accent-blue {
+  border-left: 3px solid var(--cobalt);
+}
+
+.stat-card.accent-emerald,
+.card-accent-emerald {
+  border-left: 3px solid var(--moss);
+}
+
+.stat-card.accent-amber,
+.card-accent-amber,
+.card-accent-cyan {
+  border-left: 3px solid var(--rule-strong);
+}
+
+.stat-card.accent-rose,
+.card-accent-violet {
+  border-left: 3px solid var(--red);
+}
+
+.card-interactive:hover {
+  border-color: var(--cobalt);
+}
+
+/* Roadmap Progress Banner (readable in light and dark) */
+.spotlight-banner {
+  background: var(--sheet);
+  color: var(--ink);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-sheet);
+  box-shadow: var(--shadow-back);
+}
+
+.spotlight-banner .progress-track {
+  height: 12px;
+  background: var(--paper);
+  border: 1px solid var(--rule-strong);
+}
+
+.spotlight-banner .progress-fill {
+  background: var(--cobalt);
+}
+
+/* Activity Heatmap (35-day grid, light and dark) */
+.heatmap-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 6px;
+  max-width: 280px;
+}
+
+.heat-cell {
+  aspect-ratio: 1;
+  border-radius: 4px;
+  border: 1px solid var(--rule);
+  background: var(--paper);
+}
+
+.heat-cell.none {
+  background: var(--paper);
+  border-color: var(--rule);
+}
+
+.heat-cell.low {
+  background: color-mix(in srgb, var(--moss) 22%, var(--paper));
+  border-color: color-mix(in srgb, var(--moss) 45%, var(--rule));
+}
+
+.heat-cell.med {
+  background: color-mix(in srgb, var(--moss) 48%, var(--paper));
+  border-color: var(--moss);
+}
+
+.heat-cell.high {
+  background: color-mix(in srgb, var(--moss) 76%, var(--paper));
+  border-color: var(--moss);
+}
+
+.heat-cell.max {
+  background: var(--moss);
+  border-color: var(--moss);
+}
+
+/* Onboarding & Profile Checkboxes */
+.checkbox-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 10px;
+}
+
+.check-chip {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  padding: 10px 14px;
+  border: 1px solid var(--rule-strong);
+  border-radius: var(--radius-control);
+  background: var(--sheet);
+  color: var(--ink);
+  cursor: pointer;
+  font-size: 0.9375rem;
+}
+
+.check-chip input[type="checkbox"],
+.check-chip input[type="radio"] {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+  accent-color: var(--cobalt);
+  cursor: pointer;
+}
+
+.check-chip:has(input:checked) {
+  border-color: var(--cobalt);
+  background: var(--cobalt-soft);
+  font-weight: 600;
+}
+
+/* Target Role Tabs */
+.segment-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 4px;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-control);
+  background: var(--surface-subtle);
+  max-width: 100%;
+}
+
+.segment-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 8px 16px;
+  border-radius: var(--radius-control);
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--muted);
+  font-size: 0.9375rem;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.segment-btn:hover {
+  color: var(--ink);
+}
+
+.segment-btn.active {
+  background: var(--sheet);
+  color: var(--ink);
+  border-color: var(--rule);
+  box-shadow: var(--shadow-back);
+}
+
+/* How It Works & Contact Hero + CTA Band */
+.hero {
+  padding-block: 64px 48px;
+  border-bottom: 1px solid var(--rule);
+}
+
+.hero h1 {
+  font-size: clamp(2rem, 3.8vw, 3rem);
+  line-height: 1.12;
+  margin-bottom: 16px;
+}
+
+.hero-lead {
+  font-size: 1.125rem;
+  line-height: 1.6;
+  color: var(--muted);
+  max-width: 60ch;
+}
+
+.cta-band {
+  background: var(--ink);
+  color: var(--paper);
+  border-radius: var(--radius-sheet);
+  padding: 40px 32px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  flex-wrap: wrap;
+}
+
+.cta-band h2 {
+  color: var(--paper);
+  font-size: clamp(1.5rem, 3vw, 2.1rem);
+  margin-bottom: 8px;
+}
+
+.cta-band p {
+  color: var(--paper);
+  opacity: 0.9;
+  margin: 0;
+}
+
+.btn-dark-outline {
+  background: transparent;
+  color: var(--paper);
+  border-color: var(--paper);
+}
+
+.btn-dark-outline:hover:not(:disabled) {
+  background: var(--paper);
+  color: var(--ink);
+}
+
+/* Project, Guidance & Workspace Lists */
+.launch-card {
+  display: flex;
+  align-items: flex-start;
+  gap: 16px;
+  padding: 24px;
+  background: var(--sheet);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-sheet);
+  text-decoration: none;
+  color: var(--ink);
+}
+
+.launch-card:hover {
+  border-color: var(--cobalt);
+}
+
+.launch-card.rose {
+  border-left: 3px solid var(--red);
+}
+
+.launch-card.emerald {
+  border-left: 3px solid var(--moss);
+}
+
+.project-card {
+  display: flex;
+  flex-direction: column;
+}
+
+.proj-count {
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.proj-bar {
+  background: var(--cobalt);
+}
+
+.error-message {
+  color: var(--muted);
+  max-width: 48ch;
+  margin-bottom: 24px;
+}
+
+.proj-status.completed {
+  background: var(--moss-soft);
+  color: var(--moss);
+  border-color: var(--moss);
+}
+
+.proj-status.in_progress {
+  background: var(--cobalt-soft);
+  color: var(--cobalt);
+  border-color: var(--cobalt);
+}
+
+.proj-deliverables,
+.roadmap-list,
+.journey-list,
+.action-list {
+  margin-top: 8px;
+}
+
+.live-field {
+  width: 100%;
+}
+
 .checklist {
   list-style: none;
   margin: 0;
@@ -2435,6 +2732,7 @@ table.editorial-table tr:last-child td {
 .progress-fill {
   height: 100%;
   background: var(--cobalt);
+  transition: width 400ms var(--ease-editorial);
 }
 
 .progress-fill.emerald,

@@ -22,14 +22,14 @@
 <!-- Overall Progress Banner -->
 <div class="spotlight-banner" style="margin-bottom:24px;padding:22px 26px;">
   <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px;flex-wrap:wrap;">
-    <div style="display:flex;align-items:center;gap:10px;">
-      <span class="badge badge-navy badge-dot">{{ roadmap.timeline or '30–90 day plan' }}</span>
-      <strong style="font-family:var(--font-display);font-size:1.05rem;color:var(--on-cobalt);">Overall Roadmap Progress</strong>
+    <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+      <span class="badge badge-accent">{{ roadmap.timeline or '30–90 day plan' }}</span>
+      <strong style="font-family:var(--font-serif);font-size:1.125rem;color:var(--ink);">Overall Roadmap Progress</strong>
     </div>
-    <span class="badge badge-amber-pill tabular" id="roadmap-progress-label">{{ done_steps }} / {{ total_steps }} steps complete ({{ progress_pct }}%)</span>
+    <span class="badge tabular" id="roadmap-progress-label">{{ done_steps }} / {{ total_steps }} steps complete ({{ progress_pct }}%)</span>
   </div>
-  <div class="progress-track" style="height:11px;background:color-mix(in srgb, var(--on-cobalt) 18%, transparent);border-color:color-mix(in srgb, var(--on-cobalt) 26%, transparent);">
-    <div class="progress-fill emerald" id="roadmap-progress-bar" style="width:{{ progress_pct }}%;"></div>
+  <div class="progress-track">
+    <div class="progress-fill" id="roadmap-progress-bar" style="width:{{ progress_pct }}%;"></div>
   </div>
 </div>
 

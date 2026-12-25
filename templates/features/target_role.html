@@ -64,6 +64,7 @@
       </div>
 
       <form method="POST" action="{{ url_for('features.target_role') }}" style="margin-top:20px;padding-top:16px;border-top:1px solid var(--border);display:flex;gap:10px;flex-wrap:wrap;align-items:center;">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         <input type="hidden" name="role_id" value="{{ active_role.id }}">
         <button type="submit" class="btn btn-primary btn-sm">Set {{ active_role.title }} as my target role</button>
         <a href="{{ url_for('career_ai.onboarding') }}" class="btn btn-secondary btn-sm">Update my skill list</a>

@@ -35,6 +35,7 @@
   <div class="card">
     <h3 style="margin-bottom:12px;">Adjust Target &amp; Horizon</h3>
     <form method="POST" action="{{ url_for('features.career_timeline') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
       <div class="form-group">
         <label class="form-label" for="target_role">Target role</label>
         <select id="target_role" name="target_role" class="form-select">

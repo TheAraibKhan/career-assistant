@@ -23,6 +23,7 @@
         </div>
         <div id="contact-status" style="display:none;"></div>
         <form id="contact-form">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
           <div class="form-row">
             <div class="form-group">
               <label class="form-label" for="c-name">Your name</label>

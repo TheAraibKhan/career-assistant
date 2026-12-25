@@ -24,6 +24,7 @@
     {% endif %}
 
     <form method="POST" action="{{ url_for('features.decision_support') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
       <div class="form-group">
         <label class="form-label" for="decision_context">Category</label>
         <select id="decision_context" name="decision_context" class="form-select">
