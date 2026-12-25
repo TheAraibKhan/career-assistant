@@ -4,13 +4,8 @@ from tests.conftest import register_user
 
 
 SIGNED_IN_PAGES = [
-    '/app', '/app/insights', '/features/weekly-checkin', '/features/decision-support',
-    '/features/career-confidence', '/app/roadmap', '/app/journey', '/app/projects',
-    '/guidance/actions', '/guidance/learning-path', '/features/career-timeline',
-    '/features/skill-gap', '/features/target-role', '/app/resume-lab', '/app/resume-builder',
-    '/features/resume-health', '/guidance/resume-evolution', '/features/application-readiness',
-    '/auth/profile', '/app/onboarding', '/guidance/onboarding', '/guidance/gaps',
-    '/features/launch',
+    '/app', '/app/start', '/app/gaps', '/app/plan', '/app/resume-lab', '/app/resume-builder',
+    '/auth/profile',
 ]
 
 
@@ -53,25 +48,19 @@ def test_menu_has_exactly_home_plan_resume_account_and_sign_out(client):
     assert 'action="/auth/logout" class="header-signout-form"' in html
 
 
-def test_area_tabs_match_the_phase_2_lists(client):
+def test_area_tabs_match_the_section_c_lists(client):
     _signed_in(client)
-    assert _tab_labels(client.get('/app').get_data(as_text=True)) == [
-        'Dashboard', 'Insights', 'Weekly check-in', 'Decision support', 'Confidence',
-    ]
-    assert _tab_labels(client.get('/app/roadmap').get_data(as_text=True)) == [
-        'Roadmap', '16-week journey', 'Action plan', 'Learning path', 'Timeline',
-        'Projects', 'Skill gaps', 'Target role', 'Guidance',
-    ]
-    assert _tab_labels(client.get('/app/resume-lab').get_data(as_text=True)) == [
-        'Check', 'Builder', 'Health', 'Evolution', 'Job match',
-    ]
+    assert _tab_labels(client.get('/app').get_data(as_text=True)) == []
+    assert _tab_labels(client.get('/app/plan').get_data(as_text=True)) == ['Plan', 'Gaps']
+    assert _tab_labels(client.get('/app/gaps').get_data(as_text=True)) == ['Plan', 'Gaps']
+    assert _tab_labels(client.get('/app/resume-lab').get_data(as_text=True)) == ['Check', 'Builder']
     assert _tab_labels(client.get('/auth/profile').get_data(as_text=True)) == []
 
 
 def test_current_tab_and_menu_item_are_marked(client):
     _signed_in(client)
-    plan = client.get('/app/journey').get_data(as_text=True)
-    assert re.search(r'class="area-tab active"[^>]*aria-current="page">16-week journey<', plan)
+    plan = client.get('/app/plan').get_data(as_text=True)
+    assert re.search(r'class="area-tab active"[^>]*aria-current="page">Plan<', plan)
     assert re.search(r'class="site-nav-link active"[^>]*aria-current="page">Plan<', plan)
     resume = client.get('/app/resume-builder').get_data(as_text=True)
     assert re.search(r'class="area-tab active"[^>]*aria-current="page">Builder<', resume)
@@ -87,7 +76,8 @@ def test_menu_toggle_is_wired_to_the_menu(client):
 def test_dashboard_extends_shared_layout(client):
     _signed_in(client)
     html = client.get('/app').get_data(as_text=True)
-    assert 'area-tabs' in html and 'app-menu' in html
+    assert 'app-menu' in html
+    assert 'area-tabs' not in html  # Home has no sub-tabs (Section C)
     assert 'Your next step' in html
 
 

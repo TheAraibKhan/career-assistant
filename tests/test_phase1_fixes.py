@@ -3,7 +3,6 @@ import glob
 import os
 import re
 
-import pytest
 from app import create_app, close_db
 
 
@@ -101,27 +100,6 @@ def test_no_missing_template_classes():
                     if re.match(r'^[a-zA-Z_-][a-zA-Z0-9_-]*$', tok) and tok not in defined:
                         missing.setdefault(tok, []).append(f"{rel}:{ln}")
     assert not missing, f"Template classes missing from app.css: {missing}"
-
-
-def test_roadmap_progress_contrast():
-    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-    roadmap = open(os.path.join(root, 'templates', 'career_ai', 'roadmap.html')).read()
-    # Heading must use readable ink + serif, never the white on-cobalt token
-    assert 'Overall Roadmap Progress' in roadmap
-    assert 'var(--on-cobalt)' not in roadmap, 'roadmap must not use white on-cobalt text'
-    assert 'var(--ink)' in roadmap
-    assert 'var(--font-serif)' in roadmap
-    # Inline white progress track/fill backgrounds must be removed
-    assert 'var(--on-cobalt) 18%' not in roadmap
-    assert 'var(--on-cobalt) 26%' not in roadmap
-
-    css = open(os.path.join(root, 'static', 'css', 'app.css')).read()
-    # Token-only, readable in light and dark
-    assert '.spotlight-banner .progress-track' in css
-    assert '.spotlight-banner .progress-fill' in css
-    # The spotlight progress must use paper (track) and cobalt (fill)
-    assert re.search(r'\.spotlight-banner\s+\.progress-track\s*\{[^}]*var\(--paper\)', css, re.S)
-    assert re.search(r'\.spotlight-banner\s+\.progress-fill\s*\{[^}]*var\(--cobalt\)', css, re.S)
 
 
 def test_csrf_accepts_json_post_with_header_token():

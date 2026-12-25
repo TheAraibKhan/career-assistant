@@ -67,7 +67,7 @@ def _add_resume(app, uid, text=SAMPLE_RESUME, created_at='2026-12-24T10:00:00'):
 def _save_start(client, role='backend-developer', skills=(), hours='6'):
     data = {'guide_role': role, 'hours_per_week': hours, 'phase': 'college'}
     data['guide_skills'] = list(skills)
-    return client.post('/app/onboarding', data=data)
+    return client.post('/app/start', data=data)
 
 
 def _snap(app, uid):

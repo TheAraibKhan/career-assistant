@@ -1,31 +1,13 @@
-{# Tabs for one area. Set `area` in the page: home, plan, resume or account. #}
-{% if area is defined and area == 'home' %}
+{# Tabs for one area. Set `area` in the page: plan or resume. Home and Account have none. #}
+{% if area is defined and area == 'plan' %}
   {% set tabs = [
-    ('Dashboard', url_for('career_ai.dashboard'), current_path == '/app'),
-    ('Insights', url_for('career_ai.insights'), current_path == '/app/insights'),
-    ('Weekly check-in', url_for('features.weekly_checkin'), current_path == '/features/weekly-checkin'),
-    ('Decision support', url_for('features.decision_support'), current_path == '/features/decision-support'),
-    ('Confidence', url_for('features.career_confidence'), current_path == '/features/career-confidence'),
-  ] %}
-{% elif area is defined and area == 'plan' %}
-  {% set tabs = [
-    ('Roadmap', url_for('career_ai.roadmap'), current_path == '/app/roadmap'),
-    ('16-week journey', url_for('career_ai.journey'), current_path == '/app/journey'),
-    ('Action plan', url_for('guidance.actions'), current_path == '/guidance/actions'),
-    ('Learning path', url_for('guidance.learning_path'), current_path == '/guidance/learning-path'),
-    ('Timeline', url_for('features.career_timeline'), current_path == '/features/career-timeline'),
-    ('Projects', url_for('career_ai.projects'), current_path == '/app/projects'),
-    ('Skill gaps', url_for('features.skill_gap'), current_path == '/features/skill-gap'),
-    ('Target role', url_for('features.target_role'), current_path == '/features/target-role'),
-    ('Guidance', url_for('guidance.guidance_home'), current_path in ['/guidance', '/guidance/']),
+    ('Plan', url_for('guide.plan'), current_path == '/app/plan'),
+    ('Gaps', url_for('guide.gaps'), current_path == '/app/gaps'),
   ] %}
 {% elif area is defined and area == 'resume' %}
   {% set tabs = [
     ('Check', url_for('career_ai.resume_lab'), current_path == '/app/resume-lab'),
     ('Builder', url_for('resume_builder.builder'), current_path.startswith('/app/resume-builder')),
-    ('Health', url_for('features.resume_health'), current_path == '/features/resume-health'),
-    ('Evolution', url_for('guidance.resume_evolution'), current_path == '/guidance/resume-evolution'),
-    ('Job match', url_for('features.application_readiness'), current_path == '/features/application-readiness'),
   ] %}
 {% endif %}
 {% if tabs is defined %}

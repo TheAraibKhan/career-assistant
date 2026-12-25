@@ -116,7 +116,7 @@
     document.querySelectorAll('input[name="goals"]:checked').forEach(el => body.append('goals', el.value));
 
     try {
-      const res = await CA.apiJson('/app/onboarding', { method: 'POST', body: body });
+      const res = await CA.apiJson('/app/start', { method: 'POST', body: body });
       if (res.success) {
         window.location.href = res.redirect || '/app';
       } else {

@@ -340,7 +340,7 @@ def run_full_pipeline(
             ),
         )
 
-    # 3. Persist skill_gap_analysis (unified dict format compatible with SkillGapAnalyzer & features_routes)
+    # 3. Persist skill_gap_analysis (unified dict format)
     priority_gaps    = _derive_priority_gaps(skills, ats_result, parse_result)
     current_skills_j = _jdump(skills)
     required_j       = _jdump(_COMMON_REQUIRED_SKILLS)
