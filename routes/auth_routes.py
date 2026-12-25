@@ -10,7 +10,7 @@ from services.auth_service import (
 )
 from services.profile_service import get_user_profile
 from services.accessibility import GDPRCompliance, ConsentManager
-from services.user_experience import UserOnboarding, PersonalizationEngine
+from services.user_experience import UserOnboarding
 
 auth_bp = Blueprint('auth', __name__, url_prefix='/auth')
 
@@ -60,7 +60,7 @@ def register():
                 session['session_token'] = secrets.token_hex(16)
                 session.permanent = True
                 clear_failed_logins(client_key)
-                flash('Account created. Set up your career profile to build your roadmap.', 'success')
+                flash('Account created. Choose the job you are aiming for to start your plan.', 'success')
                 return redirect(url_for('career_ai.dashboard'))
 
     return render_template('auth/register.html', error=error, form_data=form_data)
@@ -168,20 +168,8 @@ def profile():
                 flash('Password updated successfully.', 'success')
             return redirect(url_for('auth.profile'))
 
-        elif action == 'update_preferences':
-            prefs = {
-                'learning_pace': request.form.get('learning_pace', 'balanced'),
-                'notification_frequency': request.form.get('notification_frequency', 'daily'),
-                'show_tips': request.form.get('show_tips') == '1',
-                'email_updates': request.form.get('email_updates') == '1',
-            }
-            PersonalizationEngine.update_user_preferences(user_id, prefs)
-            flash('Workspace preferences saved.', 'success')
-            return redirect(url_for('auth.profile'))
-
     profile_data = get_user_profile(user_id)
     onboarding = UserOnboarding.get_onboarding_progress(user_id)
-    preferences = PersonalizationEngine.get_user_preferences(user_id)
     consents = ConsentManager.get_user_consent_status(user_id)
 
     return render_template(
@@ -189,7 +177,6 @@ def profile():
         user=get_safe_user_dict(user_row),
         profile_data=profile_data,
         onboarding=onboarding,
-        preferences=preferences,
         consents=consents,
     )
 
@@ -197,4 +184,4 @@ def profile():
 @auth_bp.route('/settings', methods=['GET'])
 @login_required
 def settings():
-    return redirect(url_for('auth.profile') + '#preferences')
+    return redirect(url_for('auth.profile'))

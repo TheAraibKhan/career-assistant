@@ -11,7 +11,7 @@
         <div class="auth-sheet">
           <div class="auth-sheet-head">
             <h1 id="auth-heading">Create an account</h1>
-            <p>Save your ATS scores and track improvements across drafts.</p>
+            <p>Save your resume checks and see how your score changes.</p>
           </div>
 
           {% with messages = get_flashed_messages(with_categories=true) %}
@@ -26,8 +26,9 @@
             <div class="flash-alert" role="alert">{{ error }}</div>
           {% endif %}
 
-          <form method="POST" action="{{ url_for('auth.register') }}" class="form-stack">
-            <div class="form-group">
+      <form method="POST" action="{{ url_for('auth.register') }}" class="form-stack">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="form-group">
               <label class="form-label" for="full_name">Full name</label>
               <input
                 type="text"

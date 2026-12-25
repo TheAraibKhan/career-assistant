@@ -53,7 +53,6 @@ def get_user_profile(user_id):
 def update_user_profile(user_id, profile_data):
     """Merge and save profile changes without wiping existing fields or resume data."""
     from database.db import get_db
-    from services.data_sync import refresh_user_data
 
     db = get_db()
     uid = str(user_id)
@@ -160,10 +159,7 @@ def update_user_profile(user_id, profile_data):
         ''', (uid, now, now))
 
     db.commit()
-    try:
-        return refresh_user_data(uid)
-    except Exception:
-        return get_user_profile(uid)
+    return get_user_profile(uid)
 
 
 def _save_resume_data(db, uid, resume_data, now):

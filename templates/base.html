@@ -3,8 +3,9 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>{% block title %}Career Assistant — ATS Resume Checker{% endblock %}</title>
-  <meta name="description" content="{% block meta_description %}Check your resume the way a recruiter and ATS parser read it. Get a clear ATS score and concrete editorial fixes in seconds.{% endblock %}">
+  <title>{% block title %}Career Assistant — Career Guide for Students{% endblock %}</title>
+  <meta name="description" content="{% block meta_description %}Choose a job role, check your resume and get a short plan for the skills you are missing.{% endblock %}">
+  <meta name="csrf-token" content="{{ csrf_token() }}">
   <link rel="icon" type="image/svg+xml" href="{{ url_for('favicon') }}">
   <link rel="preload" href="{{ url_for('static', filename='fonts/fraunces-latin-wght-normal.woff2') }}" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="{{ url_for('static', filename='fonts/inter-latin-400-normal.woff2') }}" as="font" type="font/woff2" crossorigin>
@@ -24,44 +25,36 @@
 <body>
   <a class="skip-link" href="#content">Skip to content</a>
 
+  {% if current_user %}
+    {% include 'partials/app_nav.html' %}
+  {% else %}
   <header class="site-header">
     <div class="container site-header-inner">
       <a class="site-brand" href="{{ url_for('home') }}">Career Assistant</a>
 
       <nav class="site-nav" aria-label="Main navigation">
-        {% if current_user %}
-          <a href="{{ url_for('career_ai.dashboard') }}" class="site-nav-link{% if current_path == '/app' %} active{% endif %}"{% if current_path == '/app' %} aria-current="page"{% endif %}>Dashboard</a>
-          <a href="{{ url_for('career_ai.resume_lab') }}" class="site-nav-link{% if current_path == '/app/resume-lab' %} active{% endif %}"{% if current_path == '/app/resume-lab' %} aria-current="page"{% endif %}>Resume check</a>
-        {% else %}
-          <a href="{{ url_for('home') }}#how-it-works" class="site-nav-link">How it works</a>
-          <a href="{{ url_for('auth.login') }}" class="site-nav-link{% if current_path == '/auth/login' %} active{% endif %}"{% if current_path == '/auth/login' %} aria-current="page"{% endif %}>Sign in</a>
-        {% endif %}
+        <a href="{{ url_for('auth.login') }}" class="site-nav-link{% if current_path == '/auth/login' %} active{% endif %}"{% if current_path == '/auth/login' %} aria-current="page"{% endif %}>Sign in</a>
       </nav>
 
       <div class="site-actions">
         <button type="button" class="icon-btn" data-theme-toggle aria-label="Toggle color theme" aria-pressed="false" title="Toggle color theme">
           <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
         </button>
-
-        {% if current_user %}
-          <form method="POST" action="{{ url_for('auth.logout') }}" class="header-signout-form">
-            <button type="submit" class="btn btn-secondary btn-sm">Sign out</button>
-          </form>
-        {% else %}
-          <a href="{{ url_for('auth.register') }}" class="btn btn-primary btn-sm">Get started</a>
-        {% endif %}
+        <a href="{{ url_for('auth.register') }}" class="btn btn-primary btn-sm">Start my plan</a>
       </div>
     </div>
   </header>
+  {% endif %}
 
-  <main id="content">
+  <main id="content" class="{% block main_class %}{% endblock %}">
+    {% block page_top %}{% endblock %}
     {% block content %}{% endblock %}
   </main>
 
   <footer class="site-footer">
     <div class="container footer-quiet">
       <a class="footer-brand" href="{{ url_for('home') }}">Career Assistant</a>
-      <p class="footer-line">An ATS resume checker that shows you what recruiters and parsers read.</p>
+      <p class="footer-line">Career Assistant: a study and job-readiness guide for students.</p>
     </div>
   </footer>
 

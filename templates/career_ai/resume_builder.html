@@ -1,14 +1,14 @@
 {% extends 'workspace_base.html' %}
+{% set area = 'resume' %}
 {% from 'partials/icons.html' import icon %}
 
 {% block title %}Resume Builder — Career Assistant{% endblock %}
-{% block topbar_title %}Resume Builder{% endblock %}
 
 {% block content %}
 <div class="page-header">
   <div>
     <h1>Resume Builder</h1>
-    <p>Build a clean single-column ATS resume with live preview, saved drafts, and real PDF, HTML, and TXT downloads.</p>
+    <p>Build a single-column ATS resume with a live preview, saved drafts, and PDF, HTML and TXT downloads.</p>
   </div>
   <div class="page-actions">
     <select id="draft-select" class="form-select" style="width:auto;min-width:170px;" aria-label="Select saved draft">
@@ -97,7 +97,7 @@
       <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:10px;">
         <div>
           <strong>ATS Completeness Check</strong>
-          <span id="val-score-badge" class="badge badge-accent tabular" style="margin-left:6px;">0% ready</span>
+          <span id="val-score-badge" class="badge badge-accent tabular" style="margin-left:6px;">0 of 4 sections</span>
         </div>
         <div style="display:flex;gap:6px;">
           <button type="button" id="export-txt-btn" class="btn btn-secondary btn-sm">TXT</button>
@@ -359,7 +359,7 @@ document.addEventListener('DOMContentLoaded', function() {
     });
     if (!res.success) return;
     const v = res.validation;
-    $('val-score-badge').textContent = v.completeness + '% ready';
+    $('val-score-badge').textContent = v.sections_completed + ' of ' + v.sections_total + ' sections';
     $('val-bar').style.width = v.completeness + '%';
     const tips = (v.next_steps || []).slice(0, 3);
     const fb = $('val-feedback');
@@ -412,7 +412,7 @@ document.addEventListener('DOMContentLoaded', function() {
     collectData();
     const resp = await fetch('/app/resume-builder/export', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', 'X-CSRFToken': CA.csrfToken() },
       body: JSON.stringify({ data: state.data, template_id: state.template_id, format: fmt })
     });
     if (!resp.ok) { CA.toast('Export failed.', 'error'); return; }

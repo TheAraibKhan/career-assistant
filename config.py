@@ -11,7 +11,8 @@ load_dotenv(dotenv_path=env_path)
 # Environment mode
 FLASK_ENV = os.environ.get('FLASK_ENV', 'development').lower()
 IS_PRODUCTION = FLASK_ENV == 'production'
-FLASK_DEBUG = os.environ.get('FLASK_DEBUG', '0' if IS_PRODUCTION else '1') == '1'
+# Debug is off unless FLASK_DEBUG=1 is set on purpose (never on in the shared preview by default)
+FLASK_DEBUG = os.environ.get('FLASK_DEBUG', '0') == '1'
 FLASK_HOST = os.environ.get('FLASK_HOST', '0.0.0.0')
 FLASK_PORT = int(os.environ.get('FLASK_PORT', '5000'))
 
@@ -27,22 +28,8 @@ else:
 SESSION_COOKIE_SECURE = os.environ.get('SESSION_COOKIE_SECURE', '1' if IS_PRODUCTION else '0') == '1'
 COOKIE_SECURE = SESSION_COOKIE_SECURE
 
-# Admin credentials — never hardcode a static password
-ADMIN_USERNAME = os.environ.get('ADMIN_USERNAME', 'admin').strip() or 'admin'
-ADMIN_PASSWORD = os.environ.get('ADMIN_PASSWORD', '').strip()
-
 # Database
 DATABASE_PATH = os.environ.get('DATABASE_PATH', 'career_data.db')
-
-# Optional AI provider API keys
-OPENAI_API_KEY = os.environ.get('OPENAI_API_KEY', '').strip()
-OPENAI_MODEL = os.environ.get('OPENAI_MODEL', 'gpt-3.5-turbo').strip()
-GROQ_API_KEY = os.environ.get('GROQ_API_KEY', '').strip()
-GROQ_MODEL = os.environ.get('GROQ_MODEL', 'mixtral-8x7b-32768').strip()
-
-# Rate limiting & conversation history
-CHATBOT_RATE_LIMIT = int(os.environ.get('CHATBOT_RATE_LIMIT', '100'))
-CHATBOT_MAX_HISTORY = int(os.environ.get('CHATBOT_MAX_HISTORY', '20'))
 
 # Session configuration
 PERMANENT_SESSION_LIFETIME = timedelta(days=7)

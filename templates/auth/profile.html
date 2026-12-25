@@ -1,17 +1,17 @@
 {% extends 'workspace_base.html' %}
+{% set area = 'account' %}
 {% from 'partials/icons.html' import icon %}
 
-{% block title %}Account & Settings — Career Assistant{% endblock %}
-{% block topbar_title %}Account &amp; Settings{% endblock %}
+{% block title %}Account — Career Assistant{% endblock %}
 
 {% block content %}
 <div class="page-header">
   <div>
-    <h1>Account &amp; Settings</h1>
-    <p>Update your profile, manage workspace preferences, switch plans, or export/delete your personal data.</p>
+    <h1>Account</h1>
+    <p>Update your name and profile, change your password, export your data, or delete your account.</p>
   </div>
   <div class="page-actions">
-    <a href="{{ url_for('career_ai.dashboard') }}" class="btn btn-secondary btn-sm">Back to Dashboard</a>
+    <a href="{{ url_for('career_ai.dashboard') }}" class="btn btn-secondary btn-sm">Open my next step</a>
   </div>
 </div>
 
@@ -21,9 +21,9 @@
     <div class="card">
       <div class="card-header">
         <h2 class="card-title">Personal &amp; Career Profile</h2>
-        <span class="badge badge-accent">{{ user.tier|capitalize }} plan</span>
       </div>
       <form method="POST" action="{{ url_for('auth.profile') }}" enctype="multipart/form-data">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         <input type="hidden" name="action" value="update_profile">
         <div class="form-row">
           <div class="form-group">
@@ -38,7 +38,7 @@
         <div class="form-row">
           <div class="form-group">
             <label class="form-label" for="career_interest">Primary career focus</label>
-            <input type="text" id="career_interest" name="career_interest" class="form-input" value="{{ user.career_interest or '' }}" placeholder="e.g. Backend Engineer, Data Analyst">
+            <input type="text" id="career_interest" name="career_interest" class="form-input" value="{{ user.career_interest or '' }}" placeholder="e.g. Backend Developer, Data Analyst">
           </div>
           <div class="form-group">
             <label class="form-label" for="experience_level">Experience level</label>
@@ -61,47 +61,13 @@
       </form>
     </div>
 
-    <!-- Workspace Preferences -->
-    <div class="card" id="preferences">
-      <div class="card-header">
-        <h2 class="card-title">Workspace Preferences</h2>
-      </div>
-      <form method="POST" action="{{ url_for('auth.profile') }}">
-        <input type="hidden" name="action" value="update_preferences">
-        <div class="form-row">
-          <div class="form-group">
-            <label class="form-label" for="learning_pace">Learning pace</label>
-            <select id="learning_pace" name="learning_pace" class="form-select">
-              {% for val, lbl in [('steady', 'Steady (1–2 hrs/day)'), ('balanced', 'Balanced (1 hr/day)'), ('intensive', 'Intensive (3+ hrs/day)')] %}
-                <option value="{{ val }}" {% if preferences.learning_pace == val %}selected{% endif %}>{{ lbl }}</option>
-              {% endfor %}
-            </select>
-          </div>
-          <div class="form-group">
-            <label class="form-label" for="notification_frequency">Check-in reminder cadence</label>
-            <select id="notification_frequency" name="notification_frequency" class="form-select">
-              {% for val, lbl in [('daily', 'Daily'), ('weekly', 'Weekly'), ('none', 'None')] %}
-                <option value="{{ val }}" {% if preferences.notification_frequency == val %}selected{% endif %}>{{ lbl }}</option>
-              {% endfor %}
-            </select>
-          </div>
-        </div>
-        <div class="form-group">
-          <label class="check-chip" style="max-width:260px;">
-            <input type="checkbox" name="show_tips" value="1" {% if preferences.show_tips %}checked{% endif %}>
-            <span>Show next-step guidance prompts</span>
-          </label>
-        </div>
-        <button type="submit" class="btn btn-secondary btn-sm">Save preferences</button>
-      </form>
-    </div>
-
     <!-- Change Password -->
     <div class="card">
       <div class="card-header">
         <h2 class="card-title">Change Password</h2>
       </div>
       <form method="POST" action="{{ url_for('auth.profile') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         <input type="hidden" name="action" value="change_password">
         <div class="form-group">
           <label class="form-label" for="current_password">Current password</label>
@@ -122,18 +88,8 @@
     </div>
   </div>
 
-  <!-- Right Sidebar: Plan & Privacy / GDPR -->
+  <!-- Right sidebar: privacy and feedback -->
   <div style="display:flex;flex-direction:column;gap:16px;">
-    <div class="card" id="plan">
-      <h3 style="margin-bottom:6px;">Plan &amp; Daily Usage</h3>
-      <p style="font-size:0.86rem;margin-bottom:12px;">Current tier: <strong id="current-tier-label">{{ user.tier|capitalize }}</strong></p>
-      <div id="usage-box" style="font-size:0.86rem;color:var(--ink-secondary);margin-bottom:14px;">Loading daily limits...</div>
-      <div style="display:flex;gap:8px;flex-wrap:wrap;">
-        <button type="button" class="btn btn-primary btn-sm" data-upgrade="pro">Switch to Builder</button>
-        <button type="button" class="btn btn-secondary btn-sm" data-upgrade="free">Use Free tier</button>
-      </div>
-    </div>
-
     <div class="card">
       <h3 style="margin-bottom:8px;">Privacy &amp; Data Control</h3>
       <p style="font-size:0.86rem;">Download every profile record, analysis, and saved resume draft in JSON format, or permanently delete your account.</p>
@@ -150,6 +106,7 @@
     <div class="card">
       <h3 style="margin-bottom:8px;">Share feedback</h3>
       <form id="feedback-form">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         <div class="form-group">
           <label class="form-label" for="fb-rating">Rating</label>
           <select id="fb-rating" class="form-select">
@@ -174,42 +131,6 @@
 {% block scripts %}
 <script>
 document.addEventListener('DOMContentLoaded', function() {
-  async function loadUsage() {
-    const res = await CA.apiJson('/api/saas/usage');
-    if (!res.success || !res.usage) return;
-    const u = res.usage;
-    document.getElementById('current-tier-label').textContent = (u.tier || 'free').toUpperCase();
-    const box = document.getElementById('usage-box');
-    while (box.firstChild) box.removeChild(box.firstChild);
-    [
-      ['Career diagnostics today: ', u.career_analyses.used + ' / ' + u.career_analyses.limit],
-      ['Resume ATS checks today: ', u.resume_uploads.used + ' / ' + u.resume_uploads.limit],
-      ['Advisor messages today: ', u.chatbot_messages.used + ' / ' + u.chatbot_messages.limit]
-    ].forEach(function (pair) {
-      const row = document.createElement('div');
-      row.textContent = pair[0];
-      const strong = document.createElement('strong');
-      strong.className = 'tabular';
-      strong.textContent = String(pair[1]);
-      row.appendChild(strong);
-      box.appendChild(row);
-    });
-  }
-  loadUsage();
-
-  document.querySelectorAll('[data-upgrade]').forEach(btn => {
-    btn.addEventListener('click', async function() {
-      const tier = this.getAttribute('data-upgrade');
-      const res = await CA.apiJson('/api/saas/upgrade', { method: 'POST', body: { tier: tier } });
-      if (res.success) {
-        CA.toast(res.message, 'success');
-        loadUsage();
-      } else {
-        CA.toast(res.error || 'Could not update plan.', 'error');
-      }
-    });
-  });
-
   document.getElementById('delete-account-btn').addEventListener('click', async function() {
     const input = window.prompt('This permanently deletes your account, resume drafts, and progress. Type DELETE to confirm:');
     if (input !== 'DELETE') {

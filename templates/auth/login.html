@@ -11,7 +11,7 @@
         <div class="auth-sheet">
           <div class="auth-sheet-head">
             <h1 id="auth-heading">Sign in</h1>
-            <p>Return to your dashboard and resume checks.</p>
+            <p>Return to your next step and your resume checks.</p>
           </div>
 
           {% with messages = get_flashed_messages(with_categories=true) %}
@@ -26,8 +26,9 @@
             <div class="flash-alert" role="alert">{{ error }}</div>
           {% endif %}
 
-          <form method="POST" action="{{ url_for('auth.login') }}" class="form-stack">
-            {% if next_url %}
+      <form method="POST" action="{{ url_for('auth.login') }}" class="form-stack">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        {% if next_url %}
               <input type="hidden" name="next" value="{{ next_url }}">
             {% endif %}
 

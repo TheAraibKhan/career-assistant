@@ -1,0 +1,21 @@
+{# Tabs for one area. Set `area` in the page: plan or resume. Home and Account have none. #}
+{% if area is defined and area == 'plan' %}
+  {% set tabs = [
+    ('Plan', url_for('guide.plan'), current_path == '/app/plan'),
+    ('Gaps', url_for('guide.gaps'), current_path == '/app/gaps'),
+  ] %}
+{% elif area is defined and area == 'resume' %}
+  {% set tabs = [
+    ('Check', url_for('career_ai.resume_lab'), current_path == '/app/resume-lab'),
+    ('Builder', url_for('resume_builder.builder'), current_path.startswith('/app/resume-builder')),
+  ] %}
+{% endif %}
+{% if tabs is defined %}
+<nav class="area-tabs" aria-label="{{ area|capitalize }} pages">
+  <ul class="area-tab-list container">
+    {% for label, href, on in tabs %}
+    <li><a href="{{ href }}" class="area-tab{% if on %} active{% endif %}"{% if on %} aria-current="page"{% endif %}>{{ label }}</a></li>
+    {% endfor %}
+  </ul>
+</nav>
+{% endif %}

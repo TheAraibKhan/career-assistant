@@ -1,4 +1,5 @@
-{% extends 'base.html' %}
+{% extends 'workspace_base.html' %}
+{% set area = 'resume' %}
 
 {% block title %}Resume check — Career Assistant{% endblock %}
 
@@ -9,7 +10,7 @@
   <div class="container">
     <div class="page-heading">
       <h1 id="resume-check-heading">Resume check</h1>
-      <p>Place a resume file in the paper tray or paste your text below. We score it against six plain ATS criteria.</p>
+      <p>Choose a resume file or paste your text below to check six clear resume criteria.</p>
     </div>
 
     <div class="resume-check-grid">
@@ -26,8 +27,9 @@
         <div id="check-error" class="flash-alert" role="alert" hidden></div>
 
         <form id="resume-check-form" class="form-stack" novalidate>
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
           <div class="paper-tray" id="paper-tray">
-            <label class="tray-label" for="resume-file">Paper tray &mdash; choose a resume file</label>
+            <label class="tray-label" for="resume-file">Resume file</label>
             <input
               type="file"
               id="resume-file"
@@ -42,13 +44,9 @@
             <label class="form-label" for="target-role">Target role (optional)</label>
             <select id="target-role" name="target_role" class="form-select">
               <option value="">General ATS check</option>
-              <option value="Backend Engineer" {% if resume_data and resume_data.target_role == 'Backend Engineer' %}selected{% endif %}>Backend Engineer</option>
-              <option value="Frontend Engineer" {% if resume_data and resume_data.target_role == 'Frontend Engineer' %}selected{% endif %}>Frontend Engineer</option>
-              <option value="Full-Stack Engineer">Full-Stack Engineer</option>
-              <option value="Data Scientist">Data Scientist</option>
-              <option value="Data Engineer">Data Engineer</option>
-              <option value="Product Designer">Product Designer</option>
-              <option value="Product Manager">Product Manager</option>
+              {% for r in roles %}
+              <option value="{{ r.name }}" {% if resume_data and resume_data.target_role == r.name %}selected{% endif %}>{{ r.name }}</option>
+              {% endfor %}
             </select>
           </div>
 
@@ -68,17 +66,17 @@
           </div>
           <noscript>
             <div class="panel-muted">
-              Interactive resume scoring requires JavaScript in this browser session. All guide text, sample criteria, and navigation links remain readable.
+              This page needs JavaScript to score a resume. The rest of the page still works.
             </div>
           </noscript>
         </form>
       </div>
 
-      <!-- Right Column: Editor's Report -->
+      <!-- Right Column: Resume check report -->
       <div class="resume-report-col">
         <!-- Pre-check placeholder -->
         <div class="report-sheet report-sheet-empty" id="report-empty">
-          <h2>Editor&rsquo;s report</h2>
+          <h2>Resume score</h2>
           <p>Your score and fixes will appear here.</p>
         </div>
 

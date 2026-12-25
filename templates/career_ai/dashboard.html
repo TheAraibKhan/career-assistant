@@ -1,180 +1,69 @@
-{% extends 'base.html' %}
+{% extends 'workspace_base.html' %}
+{% set area = 'home' %}
 
-{% block title %}Dashboard — Career Assistant{% endblock %}
+{% block title %}Your next step — Career Assistant{% endblock %}
 
 {% block content %}
-{% set first_name = user_name.split(' ')[0] if user_name else 'there' %}
-{% set has_server_check = (resume_data and resume_data.ats_score and resume_data.ats_score > 0) %}
-{% set server_recs = resume_data.recommendations if (resume_data and resume_data.recommendations) else [] %}
-{% set next_fix_text = server_recs[0] if server_recs else (('Strengthen priority gap: ' ~ top_gaps[0]) if top_gaps else 'Run a resume check to receive your first editorial fix.') %}
-
-<section class="dash-section"
-         id="dashboard-root"
-         data-user-id="{{ current_user.id if current_user else '' }}"
-         data-server-score="{{ resume_data.ats_score if has_server_check else 0 }}"
-         data-server-date="{{ (resume_data.last_analyzed[:16].replace('T', ' ')) if (resume_data and resume_data.last_analyzed) else '' }}"
-         data-server-role="{{ (resume_data.target_role or 'General check') if resume_data else 'General check' }}"
-         data-server-fix="{{ next_fix_text if has_server_check else '' }}">
-  <div class="container">
-    <header class="dash-top">
-      <div>
-        <h1>{{ first_name }}&rsquo;s desk</h1>
-        <p>Review your latest ATS score, best recent check, and next fix.</p>
-      </div>
-      <div id="dash-header-cta"{% if not has_server_check %} hidden{% endif %}>
-        <a href="{{ url_for('career_ai.resume_lab') }}" class="btn btn-primary">Check a resume</a>
-      </div>
-    </header>
-
-    <!-- Empty state (shown when 0 checks exist; dynamically hidden by JS when checks exist) -->
-    <div class="dash-empty" id="dash-empty-state"{% if has_server_check %} hidden{% endif %}>
-      <p>No resume checks yet. Check a resume to see your ATS score and first fix.</p>
-      <a href="{{ url_for('career_ai.resume_lab') }}" class="btn btn-primary">Check a resume</a>
-    </div>
-
-    <!-- Checks Overview (shown when >= 1 check exists; works with JS off via server data) -->
-    <div id="dash-checks-content"{% if not has_server_check %} hidden{% endif %}>
-      <!-- Latest score (large), best recent score, next fix -->
-      <div class="dash-metrics">
-        <div class="dash-metric">
-          <span class="dash-metric-label">Latest ATS score</span>
-          <div>
-            <span class="dash-metric-big" id="dash-latest-score">{{ resume_data.ats_score if has_server_check else '—' }}</span>
-            <span class="dash-metric-sub"> / 100</span>
-          </div>
-        </div>
-
-        <div class="dash-metric">
-          <span class="dash-metric-label">Best recent score</span>
-          <div>
-            <span class="dash-metric-big" id="dash-best-score">{{ resume_data.ats_score if has_server_check else '—' }}</span>
-            <span class="dash-metric-sub"> / 100</span>
-          </div>
-        </div>
-
-        <div class="dash-metric">
-          <span class="dash-metric-label">Next fix</span>
-          <p class="dash-metric-fix" id="dash-next-fix">{{ next_fix_text }}</p>
-        </div>
-      </div>
-
-      <!-- Inline SVG line chart (0..100 scale, drawn once ONLY when >= 2 checks) -->
-      <section class="dash-chart-section" id="dash-chart-section" aria-labelledby="trend-heading" hidden>
-        <div class="dash-chart-head">
-          <h2 id="trend-heading">Score trend</h2>
-          <p class="dash-chart-caption" id="dash-chart-caption"></p>
-        </div>
-        <svg id="dash-trend-svg" class="dash-chart-svg" viewBox="0 0 600 160" role="img" aria-labelledby="trend-heading"></svg>
-      </section>
-
-      <!-- Recent checks table (scrolls inside its own box on phones) -->
-      <section class="dash-history-section" aria-labelledby="recent-checks-heading">
-        <h2 id="recent-checks-heading">Recent checks</h2>
-        <div class="table-scroll" tabindex="0" role="region" aria-label="Recent resume checks">
-          <table class="editorial-table">
-            <thead>
-              <tr>
-                <th scope="col">Date</th>
-                <th scope="col">ATS score</th>
-                <th scope="col">Grade</th>
-                <th scope="col">Target</th>
-              </tr>
-            </thead>
-            <tbody id="recent-checks-tbody">
-              {% if has_server_check %}
-                <tr>
-                  <td>{{ (resume_data.last_analyzed[:16].replace('T', ' ')) if resume_data.last_analyzed else '—' }}</td>
-                  <td class="tabular"><strong>{{ resume_data.ats_score }} / 100</strong></td>
-                  <td>{{ 'Excellent' if resume_data.ats_score >= 80 else ('Good' if resume_data.ats_score >= 65 else ('Needs Work' if resume_data.ats_score >= 45 else 'Critical')) }}</td>
-                  <td>{{ resume_data.target_role or 'General check' }}</td>
-                </tr>
-              {% endif %}
-            </tbody>
-          </table>
-        </div>
-      </section>
-    </div>
-
-    <!-- Secondary workspace plan (calm ruled lists; preserves existing toggles & roadmap) -->
-    {% if roadmap_preview or today_actions %}
-    <div class="dash-secondary">
-      {% if roadmap_preview %}
-      <section aria-labelledby="roadmap-heading">
-        <h2 id="roadmap-heading" style="font-size:1.5rem;margin-bottom:12px;">Roadmap milestones</h2>
-        <ul class="checklist" id="dash-roadmap-list">
-          {% for item in roadmap_preview %}
-            <li class="checklist-item{% if item.completed %} done{% endif %}" data-step-key="{{ item.step_key }}" data-title="{{ item.title }}">
-              <button type="button" class="checklist-toggle" aria-label="Toggle step completion"{% if item.completed %} aria-pressed="true"{% else %} aria-pressed="false"{% endif %}>
-                <svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>
-              </button>
-              <div class="item-body">
-                <div class="item-title">{{ item.title }}</div>
-                <div class="item-desc">{{ item.description }}</div>
-              </div>
-            </li>
-          {% endfor %}
-        </ul>
-      </section>
-      {% endif %}
-
-      {% if today_actions %}
-      <section aria-labelledby="actions-heading">
-        <h2 id="actions-heading" style="font-size:1.5rem;margin-bottom:12px;">Next actions</h2>
-        <ul class="checklist" id="dash-actions-list">
-          {% for act in today_actions %}
-            <li class="checklist-item" data-action-id="{{ act.id }}">
-              <button type="button" class="checklist-toggle" aria-label="Mark action completed">
-                <svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>
-              </button>
-              <div class="item-body">
-                <div class="item-title">{{ act.action_title }}</div>
-                <div class="item-desc">{{ act.action_description or act.time_commitment or '' }}</div>
-              </div>
-            </li>
-          {% endfor %}
-        </ul>
-      </section>
-      {% endif %}
-    </div>
-    {% endif %}
+<div class="page-header">
+  <div>
+    <h1>Your next step</h1>
   </div>
+</div>
+
+{% include 'partials/stage_bar.html' %}
+
+<section class="guide-card guide-next" aria-label="Next step">
+  <p class="guide-next-title">{{ snap.next.title }}</p>
+  {% if snap.next.stage == 'gaps' %}
+    <ul class="guide-plain-list">
+      {% for gap in snap.gaps %}<li>{{ gap.skill }}</li>{% endfor %}
+    </ul>
+  {% endif %}
+  {% set targets = {
+    'onboarding': url_for('career_ai.onboarding'),
+    'resume': url_for('career_ai.resume_lab'),
+    'gaps': url_for('guide.gaps'),
+    'plan': url_for('guide.plan'),
+  } %}
+  <a class="btn btn-primary" href="{{ targets[snap.next.target] }}">{{ snap.next.button }}</a>
 </section>
-{% endblock %}
 
-{% block scripts %}
-<script>
-(function () {
-  'use strict';
-  document.querySelectorAll('#dash-roadmap-list .checklist-toggle').forEach(function (btn) {
-    btn.addEventListener('click', async function () {
-      var li = this.closest('.checklist-item');
-      var res = await window.CA.apiJson('/api/roadmap-step/toggle', {
-        method: 'POST',
-        body: { step_key: li.getAttribute('data-step-key'), title: li.getAttribute('data-title') }
-      });
-      if (res.success) {
-        li.classList.toggle('done', res.completed);
-        btn.setAttribute('aria-pressed', res.completed ? 'true' : 'false');
-        window.CA.toast(res.completed ? 'Marked complete.' : 'Marked incomplete.', 'success');
-      } else {
-        window.CA.toast(res.error || 'Could not update step.', 'error');
-      }
-    });
-  });
+<section class="guide-block" aria-labelledby="week-heading">
+  <h2 id="week-heading">This week</h2>
+  {% if snap.this_week %}
+    <ul class="guide-plain-list">
+      {% for task in snap.this_week %}
+        <li><span class="guide-task-title">{{ task.title }}</span></li>
+      {% endfor %}
+    </ul>
+  {% elif snap.total_count == 0 %}
+    <p>No tasks yet. See your gaps to create them.</p>
+  {% else %}
+    <p>Nothing left to do this week.</p>
+  {% endif %}
+</section>
 
-  document.querySelectorAll('#dash-actions-list .checklist-toggle').forEach(function (btn) {
-    btn.addEventListener('click', async function () {
-      var li = this.closest('.checklist-item');
-      var aid = li.getAttribute('data-action-id');
-      var res = await window.CA.apiJson('/api/action-complete/' + encodeURIComponent(aid), { method: 'POST' });
-      if (res.success) {
-        li.classList.add('done');
-        window.CA.toast('Action marked complete.', 'success');
-      } else {
-        window.CA.toast(res.error || 'Could not complete action.', 'error');
-      }
-    });
-  });
-})();
-</script>
+<section class="guide-block" aria-labelledby="progress-heading">
+  <h2 id="progress-heading">Progress</h2>
+  {% if snap.total_count %}<p>{{ snap.done_count }} of {{ snap.total_count }} tasks done.</p>{% endif %}
+  <div class="progress-track" role="progressbar" aria-label="Tasks done"
+       aria-valuemin="0" aria-valuemax="{{ snap.total_count or 1 }}" aria-valuenow="{{ snap.done_count }}">
+    <div class="progress-fill" style="width: {{ (snap.done_count * 100 // snap.total_count) if snap.total_count else 0 }}%;"></div>
+  </div>
+
+  {% if snap.score_parts %}
+    <p class="guide-score-line">Latest resume check: {{ snap.score_total }} out of 100.</p>
+    <ul class="guide-score-parts">
+      {% for part in snap.score_parts %}
+        <li><span>{{ part.label }}</span> <span class="tabular">{{ part.points }} of {{ part.max }}</span></li>
+      {% endfor %}
+    </ul>
+  {% else %}
+    <p>No resume checks yet.</p>
+  {% endif %}
+
+  {% if snap.scores %}
+    <p class="guide-score-line">Recent resume scores, newest first: {{ snap.scores|join(', ') }}.</p>
+  {% endif %}
+</section>
 {% endblock %}

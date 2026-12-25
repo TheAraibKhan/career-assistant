@@ -12,23 +12,23 @@
     <div class="card" style="display:flex;flex-direction:column;gap:18px;">
       <div>
         <h3>1. Information we store</h3>
-        <p>When you create an account, we store your name, email address, hashed password, profile preferences, uploaded or pasted resume analyses, saved resume drafts, and roadmap/action progress in our SQLite database.</p>
+        <p>When you create an account, we store your name, email address and hashed password. When you use the guide, we also store the job you chose, the skills you ticked, your study hours each week, the resume text and scores from each resume check, your saved resume drafts, your task progress, and any feedback you send. This data is kept in our SQLite database.</p>
       </div>
       <div>
         <h3>2. How your data is used</h3>
-        <p>Your data is used solely to calculate your ATS score, skill gap analysis, learning roadmap, and personalized workspace recommendations. We do not sell personal information or resume content to recruiters or advertisers.</p>
+        <p>We use your data only to calculate your ATS score, find the skills missing for your chosen job, and build your task list. We do not sell personal information or resume content to recruiters or advertisers.</p>
       </div>
       <div>
         <h3>3. Cookies &amp; browser storage</h3>
-        <p>We use a single essential session cookie to keep you signed in securely, and browser local storage only to remember your light/dark theme preference. We do not serve third-party ad trackers.</p>
+        <p>We use one essential session cookie to keep you signed in. Your browser also keeps two things in local storage: your light or dark theme setting, and a list of your last 20 resume checks (score, grade, target role, first fix and date). Signing out clears that list, and so does deleting your account. We do not use third-party ad trackers.</p>
       </div>
       <div>
-        <h3>4. Your GDPR rights (Access, Export &amp; Deletion)</h3>
-        <p>You can download a complete machine-readable JSON export of your account data or permanently delete your account and all associated records directly from your <a href="{{ url_for('auth.profile') }}">Account Settings</a> page.</p>
+        <h3>4. Your data: export and deletion</h3>
+        <p>You can download your data as a JSON file, or delete your account and all of its data, from your <a href="{{ url_for('auth.profile') }}">Account</a> page.</p>
       </div>
       <div>
         <h3>5. Contact</h3>
-        <p>Questions regarding data handling can be sent through our <a href="{{ url_for('contact') }}">Contact page</a>.</p>
+        <p>To ask about your data, use the feedback form on your Account page.</p>
       </div>
     </div>
   </div>

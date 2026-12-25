@@ -1,21 +1,21 @@
 {% extends 'base.html' %}
 
-{% block title %}Career Assistant — Your resume, read the way a recruiter reads it{% endblock %}
-{% block meta_description %}Get an ATS score and clear fixes in seconds. See how recruiters and applicant tracking systems parse your resume sections, action verbs, numbers, bullets, structure, and length.{% endblock %}
+{% block title %}Career Assistant — Career Guide for Students{% endblock %}
+{% block meta_description %}Choose a job role, check your resume and get a short plan for the skills you are missing.{% endblock %}
 
 {% block content %}
-<!-- PHASE 2 & 3: Hero (Text 5/12, 3D Marked-Up Sample Sheet 7/12) -->
+<!-- Hero (Text 5/12, 3D Marked-Up Sample Sheet 7/12) -->
 <section class="hero-section" aria-labelledby="hero-heading">
   <div class="container hero-grid">
     <div class="hero-copy">
-      <h1 id="hero-heading">Your resume, read the way a recruiter reads it.</h1>
-      <p class="hero-support">Get an ATS score and clear fixes in seconds.</p>
+      <h1 id="hero-heading">Know where you stand. Know what to do next.</h1>
+      <p class="hero-support">Choose a job role, check your resume and get a short plan for the skills you are missing.</p>
       <div class="hero-actions">
         {% if current_user %}
-          <a href="{{ url_for('career_ai.resume_lab') }}" class="btn btn-primary btn-lg">Check my resume</a>
-          <a href="{{ url_for('career_ai.dashboard') }}" class="btn btn-text">Go to dashboard</a>
+          <a href="{{ url_for('career_ai.dashboard') }}" class="btn btn-primary btn-lg">Start my plan</a>
+          <a href="{{ url_for('career_ai.resume_lab') }}" class="btn btn-text">Check my resume</a>
         {% else %}
-          <a href="{{ url_for('auth.register') }}" class="btn btn-primary btn-lg">Check my resume</a>
+          <a href="{{ url_for('auth.register') }}" class="btn btn-primary btn-lg">Start my plan</a>
           <a href="{{ url_for('auth.login') }}" class="btn btn-text">Sign in</a>
         {% endif %}
       </div>
@@ -26,7 +26,7 @@
         <div class="stack">
           <div class="paper back-2" aria-hidden="true"></div>
           <div class="paper back-1" aria-hidden="true"></div>
-          <article class="paper front" aria-label="Sample resume with editorial markup">
+          <article class="paper front" aria-label="Sample resume with notes">
             <div class="scan-line" aria-hidden="true"></div>
 
             <header class="resume-sheet-head">
@@ -60,7 +60,7 @@
                     </span>
                     internal REST endpoints for the campus portal.
                   </span>
-                  <span class="margin-note note-1" aria-label="Editor note: stronger verb">stronger verb</span>
+                  <span class="margin-note note-1" aria-label="Note: stronger verb">stronger verb</span>
                 </li>
                 <li class="resume-bullet">
                   <span class="resume-bullet-text">
@@ -73,7 +73,7 @@
                     </span>
                     for weekly team reports.
                   </span>
-                  <span class="margin-note note-2" aria-label="Editor note: add a number">add a number</span>
+                  <span class="margin-note note-2" aria-label="Note: add a number">add a number</span>
                 </li>
                 <li class="resume-bullet">
                   <span class="resume-bullet-text">
@@ -85,7 +85,7 @@
                     </span>
                     for twelve core endpoints.
                   </span>
-                  <span class="margin-note note-3" aria-label="Editor note: good">good</span>
+                  <span class="margin-note note-3" aria-label="Note: good">good</span>
                 </li>
               </ul>
             </div>
@@ -102,12 +102,12 @@
   </div>
 </section>
 
-<!-- PHASE 4 (1): How it works -->
+<!-- How it works -->
 <section class="how-section" id="how-it-works" aria-labelledby="how-heading">
   <div class="container">
     <div class="section-intro">
       <span class="section-kicker">How it works</span>
-      <h2 id="how-heading">Three clear steps from draft to ready.</h2>
+      <h2 id="how-heading">Three steps to check and improve your resume.</h2>
     </div>
 
     <div class="how-grid">
@@ -115,17 +115,17 @@
         <article class="how-step" data-step-num="1">
           <span class="how-step-num">01</span>
           <h3>Add</h3>
-          <p>Drop a PDF, DOCX, or TXT file into the paper tray, or paste your resume text directly.</p>
+          <p>Choose a PDF, DOCX, or TXT file, or paste your resume text directly.</p>
         </article>
         <article class="how-step" data-step-num="2">
           <span class="how-step-num">02</span>
           <h3>Read</h3>
-          <p>We check your sections, strong action verbs, measurable numbers, bullet lines, structure, and length.</p>
+          <p>We check your sections, action verbs, numbers, bullet lines, structure, and length.</p>
         </article>
         <article class="how-step" data-step-num="3">
           <span class="how-step-num">03</span>
           <h3>Fix</h3>
-          <p>Get a single ATS score, a plain checklist of what was found or missing, and numbered fixes in plain English.</p>
+          <p>Get your ATS score, a plain checklist of what was found or missing, and numbered fixes.</p>
         </article>
       </div>
 
@@ -136,10 +136,10 @@
               <span>Step 1 &middot; Add</span>
               <span>Sample</span>
             </div>
-            <div class="how-sheet-title">Place your resume in the tray</div>
-            <p class="how-sheet-body">Upload a document or paste plain text without creating an account first.</p>
+            <div class="how-sheet-title">Add your resume</div>
+            <p class="how-sheet-body">Upload a document or paste plain text right away.</p>
             <div class="mini-tray">
-              <strong>Paper tray</strong>
+              <strong>Resume file</strong>
               <span class="how-sheet-body">PDF, DOCX, or TXT up to 8 MB</span>
               <div class="mini-file-row">
                 <span>asha-rao-resume.pdf</span>
@@ -153,8 +153,8 @@
               <span>Step 2 &middot; Read</span>
               <span>Sample</span>
             </div>
-            <div class="how-sheet-title">Parsed against real ATS checks</div>
-            <p class="how-sheet-body">Every line is read strictly for what automated parsers look for.</p>
+            <div class="how-sheet-title">Checked against six clear rules</div>
+            <p class="how-sheet-body">Your text is checked for the items applicant systems look for.</p>
             <ul class="mini-scan-list">
               <li class="mini-scan-row"><span>Contact, summary, experience, education, skills</span><span class="mini-status-found">Found</span></li>
               <li class="mini-scan-row"><span>Action verbs across bullet lines</span><span class="mini-status-found">Found</span></li>
@@ -168,12 +168,12 @@
               <span>Step 3 &middot; Fix</span>
               <span>Sample</span>
             </div>
-            <div class="how-sheet-title">Editorial fixes in numbered order</div>
-            <p class="how-sheet-body">Make each adjustment in a single pass, then run the check again.</p>
+            <div class="how-sheet-title">Fixes in numbered order</div>
+            <p class="how-sheet-body">Make each change, then run the check again.</p>
             <ol class="mini-fix-list">
-              <li>Add a concise two-to-three sentence summary at the top.</li>
-              <li>Quantify impact in at least one bullet using numbers or percentages.</li>
-              <li>Open bullets with strong verbs such as built, reduced, or shipped.</li>
+              <li>Add a short two-sentence summary at the top.</li>
+              <li>Add a number or result to at least one bullet.</li>
+              <li>Start bullets with clear verbs like built, reduced, or tested.</li>
             </ol>
           </div>
         </div>
@@ -182,12 +182,12 @@
   </div>
 </section>
 
-<!-- PHASE 4 (2): What we check (exact facts from real scoring code) -->
+<!-- What we check (exact facts from real scoring code) -->
 <section class="check-section" id="what-we-check" aria-labelledby="check-heading">
   <div class="container">
     <div class="section-intro">
       <span class="section-kicker">What we check</span>
-      <h2 id="check-heading">Six plain checks. Nothing hidden.</h2>
+      <h2 id="check-heading">Six plain checks on every resume.</h2>
     </div>
 
     <div class="check-grid">
@@ -213,22 +213,22 @@
       </div>
       <div class="check-item">
         <div class="check-item-title">Length</div>
-        <p class="check-item-desc">350 to 1100 words scores highest</p>
+        <p class="check-item-desc">350 to 1100 words</p>
       </div>
     </div>
   </div>
 </section>
 
-<!-- PHASE 4 (3): Closing band (--ink background, --paper text, one --paper button with --ink text) -->
+<!-- Closing band -->
 <section class="closing-band" aria-labelledby="closing-heading">
   <div class="container">
     <div class="closing-inner">
-      <h2 id="closing-heading">Put your resume on the desk.</h2>
-      <p>Check your resume against real ATS criteria and see every fix clearly.</p>
+      <h2 id="closing-heading">Start with your resume.</h2>
+      <p>Choose your target role, check your resume, and see what to work on next.</p>
       {% if current_user %}
-        <a href="{{ url_for('career_ai.resume_lab') }}" class="btn btn-on-ink btn-lg">Check my resume</a>
+        <a href="{{ url_for('career_ai.dashboard') }}" class="btn btn-on-ink btn-lg">Open my next step</a>
       {% else %}
-        <a href="{{ url_for('auth.register') }}" class="btn btn-on-ink btn-lg">Check my resume</a>
+        <a href="{{ url_for('auth.register') }}" class="btn btn-on-ink btn-lg">Start my plan</a>
       {% endif %}
     </div>
   </div>

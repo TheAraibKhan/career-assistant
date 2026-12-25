@@ -188,57 +188,6 @@
   }
 
   /* -------------------------------------------------------------------
-     PHASE 4: How it works sticky sheet crossfade via IntersectionObserver
-     Without JS or below 900px, all three sheets stay stacked & visible.
-     ------------------------------------------------------------------- */
-  function initHowItWorks() {
-    var preview = document.getElementById('how-preview');
-    var steps = document.querySelectorAll('.how-step[data-step-num]');
-    if (!preview || !steps.length || !('IntersectionObserver' in window)) return;
-
-    var observer = null;
-
-    function activateDesktop() {
-      if (desktopQuery.matches) {
-        preview.classList.add('is-enhanced');
-        if (!preview.getAttribute('data-step')) {
-          preview.setAttribute('data-step', '1');
-        }
-        if (!observer) {
-          observer = new IntersectionObserver(
-            function (entries) {
-              entries.forEach(function (entry) {
-                if (entry.isIntersecting) {
-                  var num = entry.target.getAttribute('data-step-num');
-                  if (num === '1' || num === '2' || num === '3') {
-                    preview.setAttribute('data-step', num);
-                  }
-                }
-              });
-            },
-            {
-              rootMargin: '-25% 0px -45% 0px',
-              threshold: 0.1
-            }
-          );
-          steps.forEach(function (step) {
-            observer.observe(step);
-          });
-        }
-      } else {
-        preview.classList.remove('is-enhanced');
-        if (observer) {
-          observer.disconnect();
-          observer = null;
-        }
-      }
-    }
-
-    activateDesktop();
-    window.addEventListener('resize', activateDesktop, { passive: true });
-  }
-
-  /* -------------------------------------------------------------------
      Toast & safe API helpers (used by secondary workspace pages)
      ------------------------------------------------------------------- */
   function esc(str) {
@@ -263,11 +212,21 @@
     }, 3200);
   }
 
+  function getCsrfToken() {
+    var meta = document.querySelector('meta[name="csrf-token"]');
+    return meta ? meta.getAttribute('content') || '' : '';
+  }
+
   async function apiJson(url, opts) {
     opts = opts || {};
+    var method = String(opts.method || 'GET').toUpperCase();
     var headers = Object.assign({ Accept: 'application/json' }, opts.headers || {});
+    if (method !== 'GET' && method !== 'HEAD' && !headers['X-CSRFToken'] && !headers['X-CSRF-Token']) {
+      var token = getCsrfToken();
+      if (token) headers['X-CSRFToken'] = token;
+    }
     var fetchOpts = {
-      method: opts.method || 'GET',
+      method: method,
       headers: headers,
       credentials: 'same-origin'
     };
@@ -316,10 +275,38 @@
     }
   }
 
+  function initCsrfForms() {
+    var token = getCsrfToken();
+    if (!token) return;
+    var forms = document.querySelectorAll('form');
+    forms.forEach(function (form) {
+      var method = (form.getAttribute('method') || 'GET').toUpperCase();
+      if (method !== 'POST') return;
+      if (!form.querySelector('input[name="csrf_token"]')) {
+        var inp = document.createElement('input');
+        inp.type = 'hidden';
+        inp.name = 'csrf_token';
+        inp.value = token;
+        form.appendChild(inp);
+      }
+    });
+  }
+
+  /* Sign out clears the saved resume check history, so a shared computer keeps nothing. */
+  function initSignOutCleanup() {
+    var forms = document.querySelectorAll('.header-signout-form');
+    forms.forEach(function (form) {
+      form.addEventListener('submit', function () {
+        clearLocalUserCache();
+      });
+    });
+  }
+
   window.CA = {
     esc: esc,
     toast: toast,
     apiJson: apiJson,
+    csrfToken: getCsrfToken,
     clearLocalUserCache: clearLocalUserCache
   };
 
@@ -589,12 +576,32 @@
     }
   }
 
+  /* -------------------------------------------------------------------
+     Signed-in menu: collapses into one button on small screens
+     ------------------------------------------------------------------- */
+  function initAppMenu() {
+    var toggle = document.getElementById('app-menu-toggle');
+    var menu = document.getElementById('app-menu');
+    if (!toggle || !menu) return;
+
+    // Without JavaScript the menu stays visible. With it, small screens start collapsed.
+    menu.classList.add('is-collapsible');
+    toggle.setAttribute('aria-expanded', 'false');
+
+    toggle.addEventListener('click', function () {
+      var open = menu.classList.toggle('is-open');
+      toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+    });
+  }
+
   /* Boot on DOMContentLoaded */
   document.addEventListener('DOMContentLoaded', function () {
+    initCsrfForms();
+    initSignOutCleanup();
     initThemeToggle();
+    initAppMenu();
     initHeroScoreCounter();
     initHeroPointerTilt();
-    initHowItWorks();
     initPaperTray();
     initDashboardHistory();
   });

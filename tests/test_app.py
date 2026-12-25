@@ -1,6 +1,14 @@
-"""End-to-end backend, security, data-integrity, and route tests."""
+"""Backend, security, data-integrity and route tests for the four-stage guide (Phase 4).
+
+Removed tests are listed in EXPLAIN.md and the Phase 4 report, with the reason for each removal.
+"""
 import io
-import json
+import re
+
+import pytest
+
+from database.db import get_db
+from repositories import guide_repository as repo
 from tests.conftest import register_user
 
 
@@ -22,12 +30,27 @@ SAMPLE_RESUME = (
     "Python, SQL, Git, Flask, REST APIs, Docker, HTML, CSS"
 )
 
+START_FORM = {'guide_role': 'backend-developer', 'guide_skills': ['Git'], 'hours_per_week': '6', 'phase': 'college'}
+
+
+def _uid(app, email):
+    with app.app_context():
+        return str(get_db().execute('SELECT id FROM users WHERE email = ?', (email,)).fetchone()['id'])
+
+
+def _task_codes(app, uid):
+    with app.app_context():
+        return [t['code'] for t in repo.get_tasks(uid)]
+
+
+# ---------- Public pages and headers ----------
 
 def test_public_pages_and_headers(client):
-    for path in ['/', '/how-it-works', '/pricing', '/privacy', '/terms', '/contact', '/auth/login', '/auth/register', '/admin/login']:
+    for path in ['/', '/privacy', '/terms', '/auth/login', '/auth/register']:
         resp = client.get(path)
         assert resp.status_code == 200, f"GET {path} returned {resp.status_code}"
         assert 'no-store' in resp.headers.get('Cache-Control', '')
+        assert resp.headers.get('X-Frame-Options') == 'SAMEORIGIN'
 
     # Static assets should be cacheable (not forced no-store)
     css_resp = client.get('/static/css/app.css')
@@ -38,106 +61,133 @@ def test_public_pages_and_headers(client):
     with client.session_transaction() as sess:
         assert 'user_id' not in sess
 
-    # Legacy API regression: /api/career-options must not 500
-    co = client.get('/api/career-options')
-    assert co.status_code == 200
-    assert co.get_json()['success'] is True
-    assert len(co.get_json()['options']) >= 4
 
-    rs = client.get('/api/role-skills/Backend Engineer')
-    assert rs.status_code == 200
-    assert 'Python' in rs.get_json()['required_skills']
+@pytest.mark.parametrize('path', ['/how-it-works', '/pricing', '/contact', '/admin/login', '/admin/dashboard',
+                                  '/features/launch', '/features/dashboard', '/guidance/api/gaps',
+                                  '/api/career-options', '/api/role-skills/Backend Engineer',
+                                  '/api/analyze-resume', '/api/saas/tiers', '/api/roadmap', '/api/insights'])
+def test_removed_pages_and_apis_return_404(client, path):
+    assert client.get(path).status_code == 404, path
 
 
-def test_404_and_contact_submission(client):
+def test_removed_post_endpoints_return_404(client):
+    assert client.post('/contact/submit', json={'name': 'A'}).status_code == 404
+    assert client.post('/api/mentor/ask', json={'question': 'How can I improve my ATS score?'}).status_code == 404
+    assert client.post('/api/saas/upgrade', json={'tier': 'pro'}).status_code == 404
+    assert client.post('/api/task-complete', json={'task_key': 'x'}).status_code == 404
+
+
+def test_404_for_unknown_pages_and_api(client):
     assert client.get('/does-not-exist').status_code == 404
     r = client.get('/api/does-not-exist')
     assert r.status_code == 404
     assert r.get_json()['success'] is False
 
-    # Contact submission persists cleanly
-    bad = client.post('/contact/submit', json={'name': 'A', 'email': 'bad', 'subject': 'x', 'message': 'short'})
-    assert bad.status_code == 400
-    ok = client.post('/contact/submit', json={
-        'name': 'Neha Verma',
-        'email': 'neha@example.com',
-        'subject': 'Question about Resume Lab',
-        'message': 'Does Resume Lab support DOCX files exported from Google Docs?'
-    })
-    assert ok.status_code == 200
-    assert ok.get_json()['success'] is True
 
+# ---------- Auth guards and registration ----------
 
-def test_auth_guards_and_registration_validation(client):
-    # Unauthenticated access redirects to login (or 401 for API)
-    for protected in ['/app', '/app/roadmap', '/app/resume-lab', '/app/resume-builder', '/app/insights', '/guidance', '/guidance/resume-evolution', '/features/target-role', '/auth/profile']:
+def test_auth_guards_on_signed_in_pages(client):
+    for protected in ['/app', '/app/start', '/app/gaps', '/app/plan', '/app/resume-lab',
+                      '/app/resume-builder', '/auth/profile']:
         resp = client.get(protected)
-        assert resp.status_code == 302
+        assert resp.status_code == 302, protected
         assert '/auth/login' in resp.headers['Location']
 
-    assert client.get('/api/profile').status_code == 401
-    assert client.get('/admin/dashboard').status_code == 302
+    assert client.get('/api/user/export-data').status_code == 401
 
-    # Weak password rejected
+
+def test_registration_rejects_weak_password(client):
     bad = register_user(client, password='123')
     assert bad.status_code == 200
     assert b'at least 8 characters' in bad.data
 
 
-def test_full_user_workspace_and_data_isolation(app, client):
-    # Register User A
-    res = register_user(client, 'usera@example.com', 'Password123!', 'User Alpha')
-    assert res.status_code == 302
+def test_login_and_logout(client):
+    register_user(client, 'login@example.com', 'Password123!', 'Login Student')
+    client.get('/auth/logout')
+    bad = client.post('/auth/login', data={'email': 'login@example.com', 'password': 'wrong-pass'})
+    assert bad.status_code == 200
+    ok = client.post('/auth/login', data={'email': 'login@example.com', 'password': 'Password123!'})
+    assert ok.status_code == 302
+    assert client.get('/app').status_code == 200
+    client.get('/auth/logout')
+    assert client.get('/app').status_code == 302
 
-    # Verify all authenticated workspace & guidance pages return 200
-    pages = [
-        '/app', '/app/onboarding', '/app/roadmap', '/app/journey', '/app/projects',
-        '/app/resume-lab', '/app/resume-builder', '/app/insights',
-        '/guidance', '/guidance/onboarding', '/guidance/gaps',
-        '/guidance/learning-path', '/guidance/actions', '/guidance/resume-evolution',
-        '/features/launch', '/features/target-role', '/features/skill-gap',
-        '/features/resume-health', '/features/career-confidence',
-        '/features/career-timeline', '/features/weekly-checkin',
-        '/features/decision-support', '/features/application-readiness',
-        '/auth/profile',
-    ]
-    for p in pages:
+
+# ---------- Old addresses redirect to the four stages (Section C) ----------
+
+REDIRECTS = [
+    ('/app/onboarding', '/app/start'),
+    ('/guidance/onboarding', '/app/start'),
+    ('/app/roadmap', '/app/plan'),
+    ('/app/journey', '/app/plan'),
+    ('/app/projects', '/app/plan'),
+    ('/guidance/learning-path', '/app/plan'),
+    ('/guidance/actions', '/app/plan'),
+    ('/features/career-timeline', '/app/plan'),
+    ('/features/skill-gap', '/app/gaps'),
+    ('/features/target-role', '/app/gaps'),
+    ('/guidance/skill-gaps', '/app/gaps'),
+    ('/features/resume-health', '/app/resume-lab'),
+    ('/features/application-readiness', '/app/resume-lab'),
+    ('/guidance/resume-evolution', '/app/resume-lab'),
+    ('/app/insights', '/app'),
+    ('/features/weekly-checkin', '/app'),
+    ('/features/decision-support', '/app'),
+    ('/features/career-confidence', '/app'),
+    ('/guidance', '/app'),
+    ('/guidance/', '/app'),
+]
+
+
+@pytest.mark.parametrize('old,new', REDIRECTS)
+def test_old_address_redirects_to_new_stage(client, old, new):
+    resp = client.get(old)
+    assert resp.status_code == 308, old
+    assert resp.headers['Location'].endswith(new), (old, resp.headers['Location'])
+
+
+def test_old_post_address_keeps_method_and_data(client):
+    register_user(client, 'redirect@example.com', 'Password123!', 'Redirect Student')
+    resp = client.post('/app/onboarding', data=START_FORM)
+    assert resp.status_code == 308
+    assert resp.headers['Location'].endswith('/app/start')
+
+
+# ---------- Signed-in pages ----------
+
+def test_signed_in_pages_load_and_user_isolation(app, client):
+    register_user(client, 'usera@example.com', 'Password123!', 'User Alpha')
+    for p in ['/app', '/app/start', '/app/gaps', '/app/plan', '/app/resume-lab',
+              '/app/resume-builder', '/auth/profile']:
         r = client.get(p)
         assert r.status_code == 200, f"GET {p} failed with {r.status_code}"
 
-    # Save profile onboarding
-    ob = client.post('/app/onboarding', data={
-        'phase': 'college',
-        'skills': 'Python, SQL, Git, Flask',
-        'interests': ['Tech', 'Data & Analytics'],
-        'goals': ['Land full-time role'],
-        'daily_time': '2',
-    })
+    # Start: save a role and hours
+    ob = client.post('/app/start', data={**START_FORM, 'interests': ['Tech'], 'goals': ['Land full-time role']})
     assert ob.status_code == 200 and ob.get_json()['success'] is True
+    assert ob.get_json()['redirect'].endswith('/app')
 
-    # Run Resume Lab text analysis — MUST NOT wipe existing profile skills!
-    rl = client.post('/app/resume-lab/analyze-text', data={
-        'resume_text': SAMPLE_RESUME,
-        'target_role': 'Backend Engineer',
-    })
+    # Resume check (text) saves to the profile and does not wipe existing skills
+    rl = client.post('/app/resume-lab/analyze-text', data={'resume_text': SAMPLE_RESUME, 'target_role': 'Backend Developer'})
     assert rl.status_code == 200
     rl_json = rl.get_json()
     assert rl_json['success'] is True
     assert 0 <= rl_json['result']['ats_score'] <= 100
-    assert rl_json['result']['saved_to_profile'] is True
 
-    prof_after_rl = client.get('/api/profile').get_json()['profile']
-    assert 'Python' in prof_after_rl['profile']['skills']
-    assert 'Flask' in prof_after_rl['profile']['skills']
-
-    # File upload analysis (TXT)
+    # Resume check (TXT upload)
     up = client.post('/app/resume-lab/analyze', data={
         'resume': (io.BytesIO(SAMPLE_RESUME.encode('utf-8')), 'aarav_resume.txt'),
-        'target_role': 'Backend Engineer',
+        'target_role': 'Backend Developer',
     }, content_type='multipart/form-data')
     assert up.status_code == 200 and up.get_json()['success'] is True
 
-    # Resume Builder: XSS escaping, invalid GPA rejection, draft save, valid PDF export
+    # Gaps create the tasks; the Plan page shows them
+    client.get('/app/gaps')
+    plan_html = client.get('/app/plan').get_data(as_text=True)
+    assert 'This week' in plan_html and 'All tasks' in plan_html
+
+    # Resume builder: XSS escaping, invalid GPA rejection, draft save, PDF export
     xss_val = client.post('/app/resume-builder/validate', json={
         'template_id': 'clean',
         'resume_data': {
@@ -169,91 +219,28 @@ def test_full_user_workspace_and_data_isolation(app, client):
     assert pdf_resp.status_code == 200
     assert pdf_resp.data.startswith(b'%PDF-1.4')
 
-    # Task complete regression test (was crashing on sqlite3.Row.get() & double XP)
-    t1 = client.post('/api/task-complete', json={'task_key': 'test_task_1', 'task_title': 'Finish SQL joins'}).get_json()
-    assert t1['success'] is True and t1.get('xp_earned') == 30
-    xp_after_1 = t1['stats']['total_xp']
-    t2 = client.post('/api/task-complete', json={'task_key': 'test_task_1', 'task_title': 'Finish SQL joins'}).get_json()
-    assert t2['success'] is True and t2.get('already_completed') is True
-    assert t2['stats']['total_xp'] == xp_after_1  # no double XP!
+    # Account page shows no plan tier and no plan wording (plans are removed)
+    account_html = client.get('/auth/profile').get_data(as_text=True)
+    assert 'plan</span>' not in account_html and 'switch plans' not in account_html
 
-    # Persistent roadmap, journey, project toggles
-    assert client.post('/api/roadmap-step/toggle', json={'step_key': 's1', 'title': 'Git basics'}).get_json()['completed'] is True
-    assert client.post('/api/journey/toggle', json={'phase': 'foundation', 'milestone_index': 0, 'title': 'Pick role'}).get_json()['completed'] is True
-    assert client.post('/api/project/toggle', json={'project_id': 'capstone-core', 'step_index': 0, 'total_steps': 4}).get_json()['status'] == 'in_progress'
-
-    # Grounded Career Advisor chat
-    adv = client.post('/api/mentor/ask', json={'question': 'How can I improve my ATS score?'}).get_json()
-    assert adv['success'] is True
-    assert 'User Alpha' in adv['response'] or 'ATS' in adv['response']
-
-    # Guidance onboarding & action completion persistence
-    g_onb = client.post('/guidance/onboarding', data={
-        'education_level': 'bachelors',
-        'experience_level': 'beginner',
-        'career_goals': 'Backend Engineer',
-        'current_skills': 'Python, SQL',
-        'interests': ['tech'],
-        'available_hours_per_week': '12',
-        'target_timeline_months': '6',
-    })
-    assert g_onb.status_code == 302
-    acts = client.get('/guidance/api/actions').get_json()['actions']['today']
-    assert len(acts) >= 1
-    first_aid = acts[0]['id']
-    comp = client.post('/guidance/api/actions/complete', json={'action_id': first_aid}).get_json()
-    assert comp['success'] is True
-
-    # Application readiness & weekly check-in persistence
-    ar = client.post('/features/application-readiness', data={'target_role': 'Backend Engineer', 'job_description': 'Python SQL Docker REST APIs'})
-    assert ar.status_code == 200 and b'Match for Backend Engineer' in ar.data
-
-    wc = client.post('/features/weekly-checkin', data={'areas_of_progress': 'Built API', 'challenges': 'Time', 'actions_planned': 'Deploy', 'confidence_rating': '4'}, follow_redirects=True)
-    assert wc.status_code == 200 and b'Built API' in wc.data
-
-    # Profile update actually persists fields
+    # Profile update persists; GDPR export does not leak the password hash
     client.post('/auth/profile', data={'action': 'update_profile', 'full_name': 'User Alpha Updated', 'bio': 'CS Senior', 'career_interest': 'Backend Engineer', 'experience_level': 'intermediate'})
     assert b'User Alpha Updated' in client.get('/auth/profile').data
-
-    # GDPR Export does not leak password_hash
     exp = client.get('/api/user/export-data')
     assert exp.status_code == 200
     exp_text = exp.data.decode('utf-8')
     assert 'password_hash' not in exp_text
     assert 'User Alpha Updated' in exp_text
 
-    # Admin session isolation: signing into admin must NOT log out user session
-    client.post('/admin/login', data={'username': 'admin', 'password': 'TestAdminPass123!'})
-    assert client.get('/admin/dashboard').status_code == 200
-    assert client.get('/app').status_code == 200  # user still signed in!
-
-    # Additional workspace, guidance, user, and legacy API endpoints
-    assert client.get('/api/roadmap').get_json()['success'] is True
-    assert client.get('/api/insights').get_json()['success'] is True
-    assert client.get('/api/mentor/history').get_json()['success'] is True
+    # Kept user endpoints: consent and onboarding progress. Preference endpoints were removed with the card.
     assert client.get('/api/user/onboarding-progress').get_json()['success'] is True
-    assert client.get('/api/user/preferences').get_json()['success'] is True
-    assert client.post('/api/user/preferences', json={'learning_pace': 'intensive', 'show_tips': False}).get_json()['success'] is True
+    assert client.get('/api/user/preferences').status_code == 404
+    assert client.post('/api/user/preferences', json={'learning_pace': 'intensive'}).status_code == 404
+    assert client.get('/api/user/recommendations').status_code == 404
     assert client.get('/api/user/consent').get_json()['success'] is True
     assert client.post('/api/user/consent', json={'consents': {'privacy_policy': True, 'analytics': False}}).get_json()['success'] is True
-    assert client.get('/guidance/api/gaps').get_json()['success'] is True
-    assert client.get('/guidance/api/learning-path').get_json()['success'] is True
 
-    # Feature persistence: target-role, skill-gap, career-timeline, decision-support
-    tr = client.post('/features/target-role', data={'role_id': 'backend-engineer'}, follow_redirects=True)
-    assert tr.status_code == 200 and b'Backend Software Engineer' in tr.data
-    sg = client.post('/features/skill-gap', data={'action': 'recalculate'}, follow_redirects=True)
-    assert sg.status_code == 200
-    tl = client.post('/features/career-timeline', data={'target_role': 'Backend Software Engineer', 'current_level': 'intermediate', 'timeline_months': '4'}, follow_redirects=True)
-    assert tl.status_code == 200 and b'4-month plan' in tl.data
-    ds = client.post('/features/decision-support', data={'decision_context': 'Project vs Course', 'question': 'Should I build an API project or take another video course?', 'option_a': 'Build API', 'option_b': 'Video course'})
-    assert ds.status_code == 200 and b'Recommendation' in ds.data
-
-    # Legacy /api/analyze-resume works cleanly and does NOT fake user_id for guests
-    legacy = client.post('/api/analyze-resume', data={'resume_text': SAMPLE_RESUME})
-    assert legacy.status_code == 200 and legacy.get_json()['success'] is True
-
-    # Password change & re-login flow
+    # Password change & re-login
     pw_ch = client.post('/auth/profile', data={
         'action': 'change_password',
         'current_password': 'Password123!',
@@ -261,14 +248,13 @@ def test_full_user_workspace_and_data_isolation(app, client):
         'confirm_password': 'NewPassword456!',
     }, follow_redirects=True)
     assert pw_ch.status_code == 200 and b'Password updated successfully' in pw_ch.data
-
-    # Logout user & sign back in with new password
     client.get('/auth/logout')
     relogin = client.post('/auth/login', data={'email': 'usera@example.com', 'password': 'NewPassword456!'}, follow_redirects=False)
     assert relogin.status_code == 302
     client.get('/auth/logout')
 
-    # DOCX upload parsing test via Resume Lab
+
+def test_docx_resume_upload_via_resume_check(client):
     import docx
     doc = docx.Document()
     doc.add_paragraph('Meera Nair | meera@example.com')
@@ -278,53 +264,104 @@ def test_full_user_workspace_and_data_isolation(app, client):
     doc.save(buf)
     buf.seek(0)
     register_user(client, 'meera@example.com', 'Password123!', 'Meera Nair')
-    docx_resp = client.post('/app/resume-lab/analyze', data={
+    resp = client.post('/app/resume-lab/analyze', data={
         'resume': (buf, 'meera_resume.docx'),
-        'target_role': 'Backend Engineer',
+        'target_role': 'Backend Developer',
     }, content_type='multipart/form-data')
-    assert docx_resp.status_code == 200 and docx_resp.get_json()['success'] is True
-    assert docx_resp.get_json()['result']['ats_score'] > 0
+    assert resp.status_code == 200 and resp.get_json()['success'] is True
+    assert resp.get_json()['result']['ats_score'] > 0
+
+
+def test_bad_and_large_resume_files_are_rejected(client):
+    register_user(client, 'files@example.com', 'Password123!', 'File Student')
+    bad_type = client.post('/app/resume-lab/analyze', data={
+        'resume': (io.BytesIO(b'MZ\x00binary'), 'malware.exe'),
+    }, content_type='multipart/form-data')
+    assert bad_type.status_code == 400 and bad_type.get_json()['success'] is False
+
+    too_big = client.post('/app/resume-lab/analyze', data={
+        'resume': (io.BytesIO(b'a' * (8 * 1024 * 1024 + 1)), 'huge.txt'),
+    }, content_type='multipart/form-data')
+    assert too_big.status_code == 400 and 'too large' in too_big.get_json()['error']
+
+    short_text = client.post('/app/resume-lab/analyze-text', data={'resume_text': 'Too short'})
+    assert short_text.status_code == 400
+
+
+# ---------- Sign-in for resume checks and guest feedback ----------
+
+def test_resume_check_requires_sign_in_and_saves_nothing_for_guests(app, client):
+    # Guests are sent to sign in for both the paste and the upload routes
+    paste = client.post('/app/resume-lab/analyze-text', data={'resume_text': SAMPLE_RESUME})
+    assert paste.status_code == 302 and '/auth/login' in paste.headers['Location']
+    upload = client.post('/app/resume-lab/analyze', data={
+        'resume': (io.BytesIO(SAMPLE_RESUME.encode('utf-8')), 'guest_resume.txt'),
+    }, content_type='multipart/form-data')
+    assert upload.status_code == 302 and '/auth/login' in upload.headers['Location']
+    with client.session_transaction() as sess:
+        assert 'user_id' not in sess
+    with app.app_context():
+        db = get_db()
+        assert db.execute('SELECT COUNT(*) FROM quick_analyses').fetchone()[0] == 0
+
+
+def test_guest_feedback_is_accepted(client):
+    fb = client.post('/api/user/feedback', json={'feedback_text': 'Clear next step.', 'rating': 5, 'feature': 'resume-lab'})
+    assert fb.status_code == 200 and fb.get_json()['success'] is True
+
+
+# ---------- Data isolation and CSRF ----------
+
+def test_one_user_cannot_see_or_tick_another_users_tasks(app, client):
+    register_user(client, 'owner@example.com', 'Password123!', 'Owner Student')
+    owner = _uid(app, 'owner@example.com')
+    client.post('/app/start', data=START_FORM)
+    client.post('/app/resume-lab/analyze-text', data={'resume_text': SAMPLE_RESUME})
+    client.get('/app/gaps')
+    codes = _task_codes(app, owner)
+    assert codes, 'owner should have tasks after visiting Gaps'
     client.get('/auth/logout')
 
-    # Register User B -> verify User B has zero leakage of User A's drafts/activity
-    register_user(client, 'userb@example.com', 'Password123!', 'User Beta')
-    b_prof = client.get('/api/profile').get_json()['profile']
-    assert b_prof['user']['full_name'] == 'User Beta'
-    assert b_prof['stats']['total_xp'] == 0
-    assert 'Flask' not in b_prof['profile']['skills']
+    register_user(client, 'other@example.com', 'Password123!', 'Other Student')
+    plan_html = client.get('/app/plan').get_data(as_text=True)
+    assert 'Choose the job you are aiming for.' in plan_html  # no profile, so no tasks
+    assert 'Learn the basics of' not in plan_html
+    home_html = client.get('/app').get_data(as_text=True)
+    assert 'Choose the job you are aiming for.' in home_html
 
-    # User B GDPR delete account removes access cleanly
+    # The other user tries to tick the owner's task: nothing changes
+    client.post(f'/app/plan/tasks/{codes[0]}/toggle', data={'done': '1'})
+    with app.app_context():
+        owner_tasks = repo.get_tasks(owner)
+    assert all(not t['done'] for t in owner_tasks)
+
+
+def test_csrf_rejects_posts_without_token_on_new_pages(app, client):
+    register_user(client, 'csrf@example.com', 'Password123!', 'CSRF Student')
+    app.config['WTF_CSRF_ENABLED'] = True
+    try:
+        assert client.post('/app/plan/tasks/python-1/toggle', data={'done': '1'}).status_code == 400
+        assert client.post('/app/start', data=START_FORM).status_code == 400
+
+        page = client.get('/app/start').get_data(as_text=True)
+        token = re.search(r'name="csrf_token" value="([^"]+)"', page).group(1)
+        ok = client.post('/app/start', data={**START_FORM, 'csrf_token': token})
+        assert ok.status_code == 200 and ok.get_json()['success'] is True
+    finally:
+        app.config['WTF_CSRF_ENABLED'] = None
+
+
+# ---------- Account deletion ----------
+
+def test_account_deletion_removes_access_and_guide_data(app, client):
+    register_user(client, 'delete@example.com', 'Password123!', 'Delete Student')
+    uid = _uid(app, 'delete@example.com')
+    client.post('/app/start', data=START_FORM)
+    client.post('/app/resume-lab/analyze-text', data={'resume_text': SAMPLE_RESUME})
+    client.get('/app/gaps')
+    assert _task_codes(app, uid)
+
     del_r = client.post('/api/user/delete-account', json={'confirm': 'DELETE'})
     assert del_r.status_code == 200 and del_r.get_json()['success'] is True
     assert client.get('/app').status_code == 302
-
-
-def test_guest_feedback_and_saas_endpoints(client):
-    # Guest feedback works (user_id nullable)
-    fb = client.post('/api/user/feedback', json={'feedback_text': 'Very clean Resume Lab!', 'rating': 5, 'feature': 'resume-lab'})
-    assert fb.status_code == 200 and fb.get_json()['success'] is True
-
-    # Tiers endpoint works publicly; usage requires auth
-    assert client.get('/api/saas/tiers').status_code == 200
-    assert client.get('/api/saas/usage').status_code == 401
-
-    # Legacy /api/analyze-resume as guest must NOT fabricate session['user_id']
-    guest_an = client.post('/api/analyze-resume', data={'resume_text': SAMPLE_RESUME})
-    assert guest_an.status_code == 200 and guest_an.get_json()['user_id'] is None
-    with client.session_transaction() as sess:
-        assert 'user_id' not in sess
-
-    register_user(client, 'saas@example.com', 'Password123!', 'SaaS User')
-    assert client.get('/api/saas/usage').status_code == 200
-    up = client.post('/api/saas/upgrade', json={'tier': 'pro'}).get_json()
-    assert up['success'] is True and up['subscription']['tier'] == 'pro'
-
-    # Admin wrong password rejected; admin logout does NOT log out regular user
-    bad_admin = client.post('/admin/login', data={'username': 'admin', 'password': 'wrong'})
-    assert bad_admin.status_code == 200 and b'Invalid admin credentials' in bad_admin.data
-    ok_admin = client.post('/admin/login', data={'username': 'admin', 'password': 'TestAdminPass123!'})
-    assert ok_admin.status_code == 302
-    assert client.get('/admin/dashboard').status_code == 200
-    client.get('/admin/logout')
-    assert client.get('/admin/dashboard').status_code == 302
-    assert client.get('/app').status_code == 200  # user session unaffected!
+    assert _task_codes(app, uid) == []

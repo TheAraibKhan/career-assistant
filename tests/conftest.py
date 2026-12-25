@@ -13,8 +13,6 @@ def app():
     os.environ['FLASK_ENV'] = 'development'
     os.environ['FLASK_DEBUG'] = '0'
     os.environ['SECRET_KEY'] = 'test-secret-key-for-pytest'
-    os.environ['ADMIN_USERNAME'] = 'admin'
-    os.environ['ADMIN_PASSWORD'] = 'TestAdminPass123!'
 
     flask_app = create_app()
     flask_app.config['TESTING'] = True
