@@ -1,23 +1,16 @@
 {% extends 'base.html' %}
-{% from 'partials/icons.html' import icon %}
 
-{% block title %}Page Not Found (404) — Career Assistant{% endblock %}
+{% block title %}Page not found (404) — Career Assistant{% endblock %}
 
 {% block content %}
-<div class="container-auth" style="max-width:540px;">
-  <div class="auth-card card-accent-blue" style="text-align:center;padding:44px 34px;">
-    <span class="icon-tile icon-tile-blue" style="margin-bottom:16px;">{{ icon('compass', 'icon icon-lg') }}</span>
-    <div><span class="badge badge-accent tabular" style="margin-bottom:12px;">404 Error</span></div>
-    <h1 style="font-size:2rem;margin-bottom:10px;">This page does not exist</h1>
-    <p style="max-width:420px;margin:0 auto 24px;">The link may be outdated or the page may have moved within your workspace.</p>
-    <div style="display:flex;justify-content:center;gap:10px;flex-wrap:wrap;">
-      <a href="{{ url_for('home') }}" class="btn btn-secondary">Back to home</a>
-      {% if current_user %}
-        <a href="{{ url_for('career_ai.dashboard') }}" class="btn btn-primary">Go to Dashboard {{ icon('arrow-right', 'icon icon-sm') }}</a>
-      {% else %}
-        <a href="{{ url_for('auth.login') }}" class="btn btn-primary">Sign in</a>
-      {% endif %}
+<section class="error-section" aria-labelledby="error-heading">
+  <div class="container">
+    <div class="error-sheet">
+      <span class="error-code" aria-hidden="true">404</span>
+      <h1 id="error-heading">This page could not be found.</h1>
+      <p>The address may be outdated or the page has moved.</p>
+      <a href="{{ url_for('home') }}" class="btn btn-primary">Go home</a>
     </div>
   </div>
-</div>
+</section>
 {% endblock %}

@@ -1,386 +1,236 @@
 {% extends 'base.html' %}
-{% from 'partials/icons.html' import icon %}
 
-{% block title %}Career Assistant — Measure your readiness, fix your resume, close real skill gaps{% endblock %}
+{% block title %}Career Assistant — Your resume, read the way a recruiter reads it{% endblock %}
+{% block meta_description %}Get an ATS score and clear fixes in seconds. See how recruiters and applicant tracking systems parse your resume sections, action verbs, numbers, bullets, structure, and length.{% endblock %}
 
 {% block content %}
-<!-- Centred Hero on a Soft Indigo-to-Teal Gradient + Raised ATS Checker Card -->
-<section class="hero-gradient">
-  <div class="container">
-    <div class="hero-centered">
-      <div class="eyebrow">{{ icon('zap', 'icon icon-sm') }} Structured career readiness platform</div>
-      <h1>Know what is blocking your next role — and what to fix this week.</h1>
-      <p class="hero-lead">
-        Career Assistant audits your resume against ATS parsing rules, maps your current skills to real hiring benchmarks, and turns vague career goals into a concrete weekly plan.
-      </p>
-      <div class="hero-cta">
+<!-- PHASE 2 & 3: Hero (Text 5/12, 3D Marked-Up Sample Sheet 7/12) -->
+<section class="hero-section" aria-labelledby="hero-heading">
+  <div class="container hero-grid">
+    <div class="hero-copy">
+      <h1 id="hero-heading">Your resume, read the way a recruiter reads it.</h1>
+      <p class="hero-support">Get an ATS score and clear fixes in seconds.</p>
+      <div class="hero-actions">
         {% if current_user %}
-          <a href="{{ url_for('career_ai.dashboard') }}" class="btn btn-primary btn-lg">
-            Open your workspace {{ icon('arrow-right', 'icon icon-sm') }}
-          </a>
-          <a href="{{ url_for('career_ai.resume_lab') }}" class="btn btn-secondary btn-lg">
-            {{ icon('file-text', 'icon icon-sm') }} Run Resume Check
-          </a>
+          <a href="{{ url_for('career_ai.resume_lab') }}" class="btn btn-primary btn-lg">Check my resume</a>
+          <a href="{{ url_for('career_ai.dashboard') }}" class="btn btn-text">Go to dashboard</a>
         {% else %}
-          <a href="{{ url_for('auth.register') }}" class="btn btn-primary btn-lg">
-            Start your free diagnostic {{ icon('arrow-right', 'icon icon-sm') }}
-          </a>
-          <a href="{{ url_for('how_it_works') }}" class="btn btn-secondary btn-lg">
-            See how it works
-          </a>
-        {% endif %}
-      </div>
-      <div class="hero-meta">
-        <span class="hero-meta-item">
-          <span style="color:var(--accent);">{{ icon('code', 'icon icon-sm') }}</span>
-          <strong>6 core tracks</strong>
-        </span>
-        <span class="hero-meta-item">
-          <span style="color:var(--emerald-dark);">{{ icon('file-text', 'icon icon-sm') }}</span>
-          <strong>Live ATS scoring</strong>
-        </span>
-        <span class="hero-meta-item">
-          <span style="color:var(--accent-2);">{{ icon('shield', 'icon icon-sm') }}</span>
-          <strong>Zero lock-in &amp; GDPR export</strong>
-        </span>
-      </div>
-    </div>
-
-    <!-- Live Interactive ATS Checker in a Large Raised Card (#ats-checker) -->
-    <div class="ats-raised-card" id="ats-checker">
-      <div class="ats-raised-head">
-        <div style="display:flex;align-items:center;gap:14px;">
-          <span class="icon-tile icon-tile-blue">{{ icon('activity', 'icon icon-lg') }}</span>
-          <div>
-            <h2 style="font-size:1.2rem;margin:0;">Instant ATS &amp; Keyword Check</h2>
-            <div class="card-sub">Paste your resume to get a live score and exact missing skills.</div>
-          </div>
-        </div>
-        <span class="badge badge-accent badge-dot">Live Check</span>
-      </div>
-
-      <div class="ats-raised-body">
-        <form id="hero-ats-form">
-          <div class="form-row" style="margin-bottom:14px;">
-            <div class="form-group" style="margin-bottom:0;">
-              <label class="form-label" for="hero-target-role">Target role</label>
-              <select id="hero-target-role" name="target_role" class="form-select">
-                <option value="Backend Engineer">Backend Engineer</option>
-                <option value="Frontend Engineer">Frontend Engineer</option>
-                <option value="Full-Stack Engineer">Full-Stack Engineer</option>
-                <option value="Data Scientist">Data Scientist</option>
-                <option value="Data Engineer">Data Engineer</option>
-                <option value="Product Designer">Product Designer</option>
-                <option value="Product Manager">Product Manager</option>
-              </select>
-            </div>
-            <div class="form-group" style="margin-bottom:0;display:flex;align-items:flex-end;">
-              <button type="button" id="load-sample-btn" class="btn btn-secondary btn-block" style="height:44px;">
-                {{ icon('sparkles', 'icon icon-sm') }} Insert sample resume
-              </button>
-            </div>
-          </div>
-
-          <div class="form-group">
-            <label class="form-label" for="hero-resume-text">Resume text</label>
-            <textarea id="hero-resume-text" name="resume_text" class="form-textarea" style="min-height:132px;" placeholder="Paste your resume summary, experience, projects, skills, and education here..."></textarea>
-            <div class="form-hint">Analyzed immediately in memory — nothing is stored unless you sign in.</div>
-          </div>
-
-          <button type="submit" id="hero-ats-submit" class="btn btn-primary btn-lg">
-            {{ icon('activity', 'icon icon-sm') }} Check ATS score &amp; missing keywords
-          </button>
-        </form>
-
-        <div id="hero-ats-result" class="ats-score-panel" style="display:none;" aria-live="polite"></div>
-      </div>
-    </div>
-  </div>
-</section>
-
-<!-- Role Explorer with Pill Tabs and Two-Column Detail Card (#role-explorer) -->
-<section class="section" id="role-explorer">
-  <div class="container">
-    <div class="section-header">
-      <div class="eyebrow">{{ icon('target', 'icon icon-sm') }} Role benchmarks</div>
-      <h2>Inspect real hiring requirements before committing months of study</h2>
-      <p>Select a career track below to review expected core skills, compensation bands, and a concrete 30/60/90-day milestone outline.</p>
-    </div>
-
-    <div style="display:flex;justify-content:center;margin-bottom:var(--space-6);">
-      <div class="segment-list" id="role-tabs" role="tablist" aria-label="Career tracks">
-        <button type="button" class="segment-btn active" role="tab" aria-selected="true" data-role="Backend Engineer">{{ icon('code', 'icon icon-sm') }} Backend Engineer</button>
-        <button type="button" class="segment-btn" role="tab" aria-selected="false" data-role="Frontend Engineer">{{ icon('layers', 'icon icon-sm') }} Frontend Engineer</button>
-        <button type="button" class="segment-btn" role="tab" aria-selected="false" data-role="Data Scientist">{{ icon('chart', 'icon icon-sm') }} Data Scientist</button>
-        <button type="button" class="segment-btn" role="tab" aria-selected="false" data-role="Data Engineer">{{ icon('sliders', 'icon icon-sm') }} Data Engineer</button>
-        <button type="button" class="segment-btn" role="tab" aria-selected="false" data-role="Product Designer">{{ icon('palette', 'icon icon-sm') }} Product Designer</button>
-        <button type="button" class="segment-btn" role="tab" aria-selected="false" data-role="Product Manager">{{ icon('briefcase', 'icon icon-sm') }} Product Manager</button>
-      </div>
-    </div>
-
-    <div class="role-detail-card" id="role-detail-card">
-      <div class="grid-sidebar-right">
-        <div>
-          <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px;">
-            <h3 id="role-name" style="margin:0;font-size:1.4rem;">Backend Engineer</h3>
-            <span class="badge badge-success badge-dot" id="role-demand">Demand: Very High</span>
-            <span class="badge badge-warning tabular" id="role-salary">₹7–22 LPA / $85k–$150k</span>
-          </div>
-          <p id="role-desc" style="margin-bottom:22px;font-size:0.98rem;">Loading role details...</p>
-
-          <div style="margin-bottom:18px;">
-            <div class="form-label">Core skills required</div>
-            <div class="tag-list" id="role-core-skills"></div>
-          </div>
-          <div>
-            <div class="form-label">High-value differentiators</div>
-            <div class="tag-list" id="role-bonus-skills"></div>
-          </div>
-        </div>
-
-        <div class="panel-muted" style="background:var(--bg);">
-          <div style="display:flex;align-items:center;gap:10px;margin-bottom:14px;">
-            <span class="icon-tile icon-tile-blue" style="width:34px;height:34px;">{{ icon('map', 'icon icon-sm') }}</span>
-            <div class="form-label" style="margin:0;">90-day milestone outline</div>
-          </div>
-          <div id="role-milestones" class="milestone-track" style="font-size:0.88rem;"></div>
-          {% if current_user %}
-            <a href="{{ url_for('features.target_role') }}" class="btn btn-primary btn-block" style="margin-top:18px;">
-              Compare against my skills {{ icon('arrow-right', 'icon icon-sm') }}
-            </a>
-          {% else %}
-            <a href="{{ url_for('auth.register') }}" class="btn btn-primary btn-block" style="margin-top:18px;">
-              Check my match for this role {{ icon('arrow-right', 'icon icon-sm') }}
-            </a>
-          {% endif %}
-        </div>
-      </div>
-    </div>
-  </div>
-</section>
-
-<!-- Three Numbered Step Cards -->
-<section class="section section-soft section-border">
-  <div class="container">
-    <div class="section-header">
-      <div class="eyebrow">{{ icon('compass', 'icon icon-sm') }} Workflow</div>
-      <h2>Three clear steps from guesswork to a weekly execution plan</h2>
-    </div>
-    <div class="grid-3">
-      <div class="card card-interactive">
-        <div class="step-number" aria-hidden="true">1</div>
-        <h3>Measure where you stand</h3>
-        <p>Upload your resume or enter your current skills and experience. Resume Lab scores ATS compatibility and parses verified technical keywords.</p>
-        <a href="{{ url_for('career_ai.resume_lab') }}" style="font-weight:600;font-size:0.9rem;display:inline-flex;align-items:center;gap:6px;">Open Resume Lab {{ icon('arrow-right', 'icon icon-sm') }}</a>
-      </div>
-      <div class="card card-interactive">
-        <div class="step-number" aria-hidden="true">2</div>
-        <h3>Close the right skill gaps</h3>
-        <p>Compare your skills against your target role. Your roadmap, learning path, and action plan prioritize the 2–3 gaps with the highest hiring impact.</p>
-        <a href="{{ url_for('how_it_works') }}" style="font-weight:600;font-size:0.9rem;display:inline-flex;align-items:center;gap:6px;">Read the methodology {{ icon('arrow-right', 'icon icon-sm') }}</a>
-      </div>
-      <div class="card card-interactive">
-        <div class="step-number" aria-hidden="true">3</div>
-        <h3>Ship proof &amp; apply cleanly</h3>
-        <p>Follow tailored portfolio blueprints, export an ATS-clean PDF resume from the Resume Builder, and verify every job description before applying.</p>
-        <a href="{{ url_for('resume_builder.builder') }}" style="font-weight:600;font-size:0.9rem;display:inline-flex;align-items:center;gap:6px;">Try Resume Builder {{ icon('arrow-right', 'icon icon-sm') }}</a>
-      </div>
-    </div>
-  </div>
-</section>
-
-<!-- FAQ Accordion -->
-<section class="section section-border">
-  <div class="container">
-    <div class="container-narrow" style="padding:0;">
-      <div class="section-header">
-        <div class="eyebrow">{{ icon('help', 'icon icon-sm') }} FAQ</div>
-        <h2>Common questions</h2>
-      </div>
-      <details class="faq-item" open>
-        <summary>Who is Career Assistant built for?</summary>
-        <p>College students, recent graduates, self-taught learners, and professionals switching into engineering, data, product, or design roles who want clear diagnostics rather than generic advice.</p>
-      </details>
-      <details class="faq-item">
-        <summary>How does the ATS resume score work?</summary>
-        <p>It evaluates concrete parsing signals used by applicant tracking systems: required section headings, contact details, action verbs, quantified impact metrics, bullet structure, word count, and target-role keyword alignment.</p>
-      </details>
-      <details class="faq-item">
-        <summary>Is my resume or personal data shared with third parties?</summary>
-        <p>No. Your profile, resume drafts, and progress are stored in your account database. You can download a full JSON export or permanently delete your account at any time from Account Settings.</p>
-      </details>
-      <details class="faq-item">
-        <summary>Do I need a paid plan to use the core tools?</summary>
-        <p>No. The free Explorer tier includes career readiness diagnostics, Resume Lab ATS checks, roadmap progress, and Resume Builder previews. Paid tiers raise daily usage limits for intensive job searches.</p>
-      </details>
-    </div>
-  </div>
-</section>
-
-<!-- Closing Call-to-Action Band -->
-<section class="section-sm">
-  <div class="container">
-    <div class="cta-band">
-      <div>
-        <h2>Ready to see your exact career readiness score?</h2>
-        <p>Create a free account in under 2 minutes to unlock your personalized roadmap, ATS Resume Lab history, and PDF resume builder.</p>
-      </div>
-      <div style="display:flex;gap:12px;flex-wrap:wrap;">
-        {% if current_user %}
-          <a href="{{ url_for('career_ai.dashboard') }}" class="btn btn-lg" style="background:#FFFFFF;color:#0F172A;border-color:#FFFFFF;">Open Dashboard {{ icon('arrow-right', 'icon icon-sm') }}</a>
-        {% else %}
-          <a href="{{ url_for('auth.register') }}" class="btn btn-lg" style="background:#FFFFFF;color:#0F172A;border-color:#FFFFFF;">Start free diagnostic {{ icon('arrow-right', 'icon icon-sm') }}</a>
-          <a href="{{ url_for('pricing') }}" class="btn btn-dark-outline btn-lg">View plans</a>
+          <a href="{{ url_for('auth.register') }}" class="btn btn-primary btn-lg">Check my resume</a>
+          <a href="{{ url_for('auth.login') }}" class="btn btn-text">Sign in</a>
         {% endif %}
       </div>
     </div>
+
+    <div class="hero-desk-col">
+      <figure class="desk">
+        <div class="stack">
+          <div class="paper back-2" aria-hidden="true"></div>
+          <div class="paper back-1" aria-hidden="true"></div>
+          <article class="paper front" aria-label="Sample resume with editorial markup">
+            <div class="scan-line" aria-hidden="true"></div>
+
+            <header class="resume-sheet-head">
+              <div class="resume-name-group">
+                <span class="sample-label">Sample</span>
+                <div class="resume-person-name">Asha Rao</div>
+                <div class="resume-person-meta">asha.rao@example.com &middot; Bengaluru</div>
+              </div>
+              <div class="hero-score-badge">
+                <span class="hero-score-label">ATS score</span>
+                <span class="hero-score-number" id="hero-sample-score" data-target-score="72">72</span>
+                <span class="hero-score-denom">/ 100</span>
+              </div>
+            </header>
+
+            <div class="resume-sec">
+              <div class="resume-sec-title">Summary</div>
+              <p class="resume-sec-text">Backend developer building clean web services and reliable data tools.</p>
+            </div>
+
+            <div class="resume-sec">
+              <div class="resume-sec-title">Experience</div>
+              <ul class="resume-bullets">
+                <li class="resume-bullet">
+                  <span class="resume-bullet-text">
+                    <span class="marked-phrase">
+                      Worked on
+                      <svg class="pen-ellipse mark-1" viewBox="0 0 120 36" preserveAspectRatio="none" aria-hidden="true">
+                        <path d="M8 18C10 7 38 4 62 4c26 0 49 5 50 14 1 10-23 15-50 15C32 33 7 28 8 18zm4-1c6-8 31-11 54-10 21 1 40 4 42 12" />
+                      </svg>
+                    </span>
+                    internal REST endpoints for the campus portal.
+                  </span>
+                  <span class="margin-note note-1" aria-label="Editor note: stronger verb">stronger verb</span>
+                </li>
+                <li class="resume-bullet">
+                  <span class="resume-bullet-text">
+                    Improved
+                    <span class="marked-phrase">
+                      query speed
+                      <svg class="pen-ellipse mark-2" viewBox="0 0 128 36" preserveAspectRatio="none" aria-hidden="true">
+                        <path d="M9 19C11 7 42 4 66 4c25 0 51 5 52 14 1 10-24 15-52 15C35 33 8 28 9 19zm3-2c7-8 34-11 56-10 22 1 42 4 45 12" />
+                      </svg>
+                    </span>
+                    for weekly team reports.
+                  </span>
+                  <span class="margin-note note-2" aria-label="Editor note: add a number">add a number</span>
+                </li>
+                <li class="resume-bullet">
+                  <span class="resume-bullet-text">
+                    <span class="marked-phrase">
+                      Built automated tests
+                      <svg class="pen-ellipse mark-3" viewBox="0 0 184 36" preserveAspectRatio="none" aria-hidden="true">
+                        <path d="M8 18C11 6 64 4 98 4c37 0 76 5 77 14 1 10-34 15-77 15C53 33 7 28 8 18zm4-1c9-8 53-11 87-10 30 1 62 4 66 12" />
+                      </svg>
+                    </span>
+                    for twelve core endpoints.
+                  </span>
+                  <span class="margin-note note-3" aria-label="Editor note: good">good</span>
+                </li>
+              </ul>
+            </div>
+
+            <div class="resume-sec">
+              <div class="resume-sec-title">Skills</div>
+              <p class="resume-sec-text">Python &middot; SQL &middot; Flask &middot; Git &middot; HTML &middot; PostgreSQL</p>
+            </div>
+          </article>
+        </div>
+        <figcaption>Sample resume and score, for illustration</figcaption>
+      </figure>
+    </div>
   </div>
 </section>
-{% endblock %}
 
-{% block scripts %}
-<script>
-(function() {
-  const sampleText = [
-    'Priya Sharma | priya.sharma@email.com | +91 98765 43210 | github.com/priyasharma',
-    'PROFESSIONAL SUMMARY',
-    'Computer Science student focused on backend systems and REST APIs with hands-on experience in Python and SQL.',
-    'EXPERIENCE',
-    'Software Engineering Intern — FinData Labs (Jun 2025 – Aug 2025)',
-    '- Built 6 REST endpoints in Flask and PostgreSQL handling 4,200 daily requests with 120ms average response time.',
-    '- Automated SQL reporting queries reducing manual processing time by 45%.',
-    'PROJECTS',
-    'Campus Library API — Python, SQL, Git',
-    '- Implemented search and reservation workflows with 100% test coverage on core routes.',
-    'EDUCATION',
-    'B.Tech in Computer Science — AKTU (2022 – 2026) | GPA: 8.4',
-    'SKILLS',
-    'Python, SQL, Git, REST APIs, Flask, HTML, CSS, Docker'
-  ].join('\n');
+<!-- PHASE 4 (1): How it works -->
+<section class="how-section" id="how-it-works" aria-labelledby="how-heading">
+  <div class="container">
+    <div class="section-intro">
+      <span class="section-kicker">How it works</span>
+      <h2 id="how-heading">Three clear steps from draft to ready.</h2>
+    </div>
 
-  const sampleBtn = document.getElementById('load-sample-btn');
-  const resumeInput = document.getElementById('hero-resume-text');
-  const roleSelect = document.getElementById('hero-target-role');
-  const form = document.getElementById('hero-ats-form');
-  const submitBtn = document.getElementById('hero-ats-submit');
-  const resultBox = document.getElementById('hero-ats-result');
+    <div class="how-grid">
+      <div class="how-steps">
+        <article class="how-step" data-step-num="1">
+          <span class="how-step-num">01</span>
+          <h3>Add</h3>
+          <p>Drop a PDF, DOCX, or TXT file into the paper tray, or paste your resume text directly.</p>
+        </article>
+        <article class="how-step" data-step-num="2">
+          <span class="how-step-num">02</span>
+          <h3>Read</h3>
+          <p>We check your sections, strong action verbs, measurable numbers, bullet lines, structure, and length.</p>
+        </article>
+        <article class="how-step" data-step-num="3">
+          <span class="how-step-num">03</span>
+          <h3>Fix</h3>
+          <p>Get a single ATS score, a plain checklist of what was found or missing, and numbered fixes in plain English.</p>
+        </article>
+      </div>
 
-  if (sampleBtn && resumeInput) {
-    sampleBtn.addEventListener('click', function() {
-      resumeInput.value = sampleText;
-      resumeInput.focus();
-      CA.toast('Sample resume inserted — click Check ATS score.', 'info');
-    });
-  }
+      <div class="how-preview-col">
+        <div class="how-preview" id="how-preview" data-step="1">
+          <div class="how-sheet" data-sheet="1">
+            <div class="how-sheet-meta">
+              <span>Step 1 &middot; Add</span>
+              <span>Sample</span>
+            </div>
+            <div class="how-sheet-title">Place your resume in the tray</div>
+            <p class="how-sheet-body">Upload a document or paste plain text without creating an account first.</p>
+            <div class="mini-tray">
+              <strong>Paper tray</strong>
+              <span class="how-sheet-body">PDF, DOCX, or TXT up to 8 MB</span>
+              <div class="mini-file-row">
+                <span>asha-rao-resume.pdf</span>
+                <span class="mini-status-found">Ready</span>
+              </div>
+            </div>
+          </div>
 
-  if (form) {
-    form.addEventListener('submit', async function(e) {
-      e.preventDefault();
-      const text = resumeInput.value.trim();
-      if (text.length < 40) {
-        CA.toast('Please paste at least 40 characters of resume text (or click "Insert sample resume").', 'error');
-        return;
-      }
-      submitBtn.disabled = true;
-      submitBtn.classList.add('loading');
+          <div class="how-sheet" data-sheet="2">
+            <div class="how-sheet-meta">
+              <span>Step 2 &middot; Read</span>
+              <span>Sample</span>
+            </div>
+            <div class="how-sheet-title">Parsed against real ATS checks</div>
+            <p class="how-sheet-body">Every line is read strictly for what automated parsers look for.</p>
+            <ul class="mini-scan-list">
+              <li class="mini-scan-row"><span>Contact, summary, experience, education, skills</span><span class="mini-status-found">Found</span></li>
+              <li class="mini-scan-row"><span>Action verbs across bullet lines</span><span class="mini-status-found">Found</span></li>
+              <li class="mini-scan-row"><span>Measurable numbers</span><span class="mini-status-missing">Missing</span></li>
+              <li class="mini-scan-row"><span>Length within 350 to 1100 words</span><span class="mini-status-found">Found</span></li>
+            </ul>
+          </div>
 
-      try {
-        const body = new FormData();
-        body.append('resume_text', text);
-        body.append('target_role', roleSelect.value);
-        const res = await CA.apiJson('/app/resume-lab/analyze-text', { method: 'POST', body: body });
+          <div class="how-sheet" data-sheet="3">
+            <div class="how-sheet-meta">
+              <span>Step 3 &middot; Fix</span>
+              <span>Sample</span>
+            </div>
+            <div class="how-sheet-title">Editorial fixes in numbered order</div>
+            <p class="how-sheet-body">Make each adjustment in a single pass, then run the check again.</p>
+            <ol class="mini-fix-list">
+              <li>Add a concise two-to-three sentence summary at the top.</li>
+              <li>Quantify impact in at least one bullet using numbers or percentages.</li>
+              <li>Open bullets with strong verbs such as built, reduced, or shipped.</li>
+            </ol>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
 
-        if (!res.success || !res.result) {
-          CA.toast(res.error || 'Analysis failed.', 'error');
-          return;
-        }
-        const r = res.result;
-        const score = Math.max(0, Math.min(100, Number(r.ats_score) || 0));
-        const circumference = 2 * Math.PI * 38;
-        const offset = circumference - (score / 100) * circumference;
-        const scoreClass = score >= 75 ? 'score-good' : (score >= 55 ? 'score-warn' : 'score-low');
-        const gradeLabel = score >= 75 ? 'Strong ATS match' : (score >= 55 ? 'Needs refinement' : 'High rejection risk');
-        const gradeClass = score >= 75 ? 'badge-success' : (score >= 55 ? 'badge-warning' : 'badge-danger');
+<!-- PHASE 4 (2): What we check (exact facts from real scoring code) -->
+<section class="check-section" id="what-we-check" aria-labelledby="check-heading">
+  <div class="container">
+    <div class="section-intro">
+      <span class="section-kicker">What we check</span>
+      <h2 id="check-heading">Six plain checks. Nothing hidden.</h2>
+    </div>
 
-        let html = '<div style="display:flex;align-items:center;gap:18px;flex-wrap:wrap;margin-bottom:16px;">'
-          + '<div class="score-ring-wrap" style="width:88px;height:88px;">'
-          + '<svg class="score-ring-svg" style="width:88px;height:88px;" viewBox="0 0 92 92">'
-          + '<circle class="score-ring-track" cx="46" cy="46" r="38"></circle>'
-          + '<circle class="score-ring-fill ' + scoreClass + '" cx="46" cy="46" r="38" stroke-dasharray="' + circumference.toFixed(1) + '" stroke-dashoffset="' + offset.toFixed(1) + '"></circle>'
-          + '</svg>'
-          + '<div class="score-ring-label"><span class="score-ring-num tabular">' + CA.esc(score) + '</span><span class="score-ring-sub">/ 100</span></div>'
-          + '</div>'
-          + '<div>'
-          + '<span class="badge ' + gradeClass + ' badge-dot">' + gradeLabel + '</span>'
-          + '<div style="font-family:var(--font-display);font-weight:700;font-size:1.08rem;margin-top:6px;color:var(--ink);">ATS Parse Score</div>'
-          + '<div class="tabular" style="font-size:0.86rem;color:var(--ink-muted);">' + CA.esc(r.word_count) + ' words parsed</div>'
-          + '</div>'
-          + '</div>';
+    <div class="check-grid">
+      <div class="check-item">
+        <div class="check-item-title">Sections</div>
+        <p class="check-item-desc">contact, summary, experience, education, skills</p>
+      </div>
+      <div class="check-item">
+        <div class="check-item-title">Action verbs</div>
+        <p class="check-item-desc">how many different strong verbs appear</p>
+      </div>
+      <div class="check-item">
+        <div class="check-item-title">Numbers</div>
+        <p class="check-item-desc">at least one measurable result</p>
+      </div>
+      <div class="check-item">
+        <div class="check-item-title">Bullets</div>
+        <p class="check-item-desc">lines that start with a bullet mark</p>
+      </div>
+      <div class="check-item">
+        <div class="check-item-title">Structure</div>
+        <p class="check-item-desc">enough separate lines</p>
+      </div>
+      <div class="check-item">
+        <div class="check-item-title">Length</div>
+        <p class="check-item-desc">350 to 1100 words scores highest</p>
+      </div>
+    </div>
+  </div>
+</section>
 
-        if (r.role_match) {
-          html += '<div style="margin-bottom:14px;"><div class="form-label">Target role alignment: ' + CA.esc(r.role_match.target_role) + ' (' + CA.esc(r.role_match.match_percentage) + '%)</div><div class="tag-list">';
-          (r.role_match.matched_skills || []).forEach(function(s) {
-            html += '<span class="tag tag-matched">' + CA.esc(s) + '</span>';
-          });
-          (r.role_match.missing_skills || []).forEach(function(s) {
-            html += '<span class="tag tag-missing">' + CA.esc(s) + '</span>';
-          });
-          html += '</div></div>';
-        }
-
-        if (r.recommendations && r.recommendations.length) {
-          html += '<div><div class="form-label">Top recommendations</div><ul style="margin:0;padding-left:18px;color:var(--ink-secondary);font-size:0.9rem;display:flex;flex-direction:column;gap:6px;">';
-          r.recommendations.slice(0, 3).forEach(function(rec) {
-            html += '<li>' + CA.esc(rec) + '</li>';
-          });
-          html += '</ul></div>';
-        }
-
-        resultBox.innerHTML = html;
-        resultBox.style.display = 'block';
-      } catch (err) {
-        CA.toast('Could not analyze resume right now.', 'error');
-      } finally {
-        submitBtn.disabled = false;
-        submitBtn.classList.remove('loading');
-      }
-    });
-  }
-
-  const roleButtons = document.querySelectorAll('#role-tabs .segment-btn');
-  async function loadRole(roleName) {
-    roleButtons.forEach(function(b) {
-      const active = b.getAttribute('data-role') === roleName;
-      b.classList.toggle('active', active);
-      b.setAttribute('aria-selected', active ? 'true' : 'false');
-    });
-    try {
-      const data = await CA.apiJson('/api/role-skills/' + encodeURIComponent(roleName));
-      if (!data.success) return;
-      document.getElementById('role-name').textContent = data.role;
-      document.getElementById('role-demand').textContent = 'Demand: ' + data.demand;
-      document.getElementById('role-salary').textContent = data.salary_range || data.avg_salary;
-      document.getElementById('role-desc').textContent = data.description || '';
-      document.getElementById('role-core-skills').innerHTML = (data.required_skills || [])
-        .map(function(s) { return '<span class="tag">' + CA.esc(s) + '</span>'; }).join('');
-      document.getElementById('role-bonus-skills').innerHTML = (data.nice_to_have_skills || [])
-        .map(function(s) { return '<span class="tag tag-neutral">' + CA.esc(s) + '</span>'; }).join('');
-
-      const ms = data.milestones || [
-        { day: 30, title: 'Core foundations & tooling', detail: 'Master core languages, version control, and build one working baseline project.' },
-        { day: 60, title: 'Production portfolio proof', detail: 'Add testing, data storage, and measurable outcomes aligned to real job descriptions.' },
-        { day: 90, title: 'ATS resume & interview readiness', detail: 'Export a clean resume, verify keyword alignment, and run weekly mock drills.' }
-      ];
-      document.getElementById('role-milestones').innerHTML = ms.map(function(m) {
-        return '<div class="milestone-node"><span class="milestone-pill">Day ' + CA.esc(m.day) + '</span><div><strong style="color:var(--ink);display:block;">' + CA.esc(m.title) + '</strong><div style="color:var(--ink-secondary);font-size:0.85rem;margin-top:2px;">' + CA.esc(m.detail) + '</div></div></div>';
-      }).join('');
-    } catch (e) {}
-  }
-
-  roleButtons.forEach(function(btn) {
-    btn.addEventListener('click', function() { loadRole(btn.getAttribute('data-role')); });
-  });
-  loadRole('Backend Engineer');
-})();
-</script>
+<!-- PHASE 4 (3): Closing band (--ink background, --paper text, one --paper button with --ink text) -->
+<section class="closing-band" aria-labelledby="closing-heading">
+  <div class="container">
+    <div class="closing-inner">
+      <h2 id="closing-heading">Put your resume on the desk.</h2>
+      <p>Check your resume against real ATS criteria and see every fix clearly.</p>
+      {% if current_user %}
+        <a href="{{ url_for('career_ai.resume_lab') }}" class="btn btn-on-ink btn-lg">Check my resume</a>
+      {% else %}
+        <a href="{{ url_for('auth.register') }}" class="btn btn-on-ink btn-lg">Check my resume</a>
+      {% endif %}
+    </div>
+  </div>
+</section>
 {% endblock %}

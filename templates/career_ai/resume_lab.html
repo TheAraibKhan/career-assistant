@@ -1,257 +1,377 @@
-{% extends 'workspace_base.html' %}
-{% from 'partials/icons.html' import icon %}
+{% extends 'base.html' %}
 
-{% block title %}Resume Lab (ATS Analysis) — Career Assistant{% endblock %}
-{% block topbar_title %}Resume Lab (ATS Analysis){% endblock %}
+{% block title %}Resume check — Career Assistant{% endblock %}
 
 {% block content %}
-<div class="page-header">
-  <div style="display:flex;align-items:center;gap:14px;">
-    <span class="icon-tile icon-tile-violet">{{ icon('file-text', 'icon icon-lg') }}</span>
-    <div>
-      <h1>Resume Lab</h1>
-      <p>Upload a PDF, DOCX, or TXT resume — or paste text directly — to audit ATS parsing, keyword alignment, and concrete fixes.</p>
+<section class="resume-check-section" aria-labelledby="resume-check-heading"
+         id="resume-check-root"
+         data-user-id="{{ current_user.id if current_user else '' }}">
+  <div class="container">
+    <div class="page-heading">
+      <h1 id="resume-check-heading">Resume check</h1>
+      <p>Place a resume file in the paper tray or paste your text below. We score it against six plain ATS criteria.</p>
     </div>
-  </div>
-  <div class="page-actions">
-    <a href="{{ url_for('resume_builder.builder') }}" class="btn btn-primary btn-sm">{{ icon('edit', 'icon icon-sm') }} Open Resume Builder</a>
-    <a href="{{ url_for('features.resume_health') }}" class="btn btn-secondary btn-sm">Resume Health</a>
-  </div>
-</div>
 
-<div class="grid-sidebar-right">
-  <div style="display:flex;flex-direction:column;gap:22px;">
-    <div class="card card-accent-violet">
-      <div class="tabs" role="tablist">
-        <button type="button" class="tab-btn active" data-tab="paste">Paste resume text</button>
-        <button type="button" class="tab-btn" data-tab="upload">Upload file (PDF / DOCX / TXT)</button>
-      </div>
+    <div class="resume-check-grid">
+      <!-- Left Column: Paper Tray Drop Zone + Textarea -->
+      <div class="resume-input-col">
+        {% with messages = get_flashed_messages(with_categories=true) %}
+          {% if messages %}
+            {% for category, msg in messages %}
+              <div class="flash-alert{% if category == 'success' %} flash-alert-success{% endif %}" role="alert">{{ msg }}</div>
+            {% endfor %}
+          {% endif %}
+        {% endwith %}
 
-      <div class="form-group">
-        <label class="form-label" for="lab-target-role">Compare against target role</label>
-        <select id="lab-target-role" class="form-select">
-          <option value="">General ATS Readiness (all roles)</option>
-          <option value="Backend Engineer" {% if resume_data.target_role == 'Backend Engineer' %}selected{% endif %}>Backend Engineer</option>
-          <option value="Frontend Engineer" {% if resume_data.target_role == 'Frontend Engineer' %}selected{% endif %}>Frontend Engineer</option>
-          <option value="Full-Stack Engineer">Full-Stack Engineer</option>
-          <option value="Data Scientist">Data Scientist</option>
-          <option value="Data Engineer">Data Engineer</option>
-          <option value="Product Designer">Product Designer</option>
-          <option value="Product Manager">Product Manager</option>
-        </select>
-      </div>
+        <div id="check-error" class="flash-alert" role="alert" hidden></div>
 
-      <!-- Paste mode -->
-      <div id="panel-paste">
-        <form id="lab-text-form">
+        <form id="resume-check-form" class="form-stack" novalidate>
+          <div class="paper-tray" id="paper-tray">
+            <label class="tray-label" for="resume-file">Paper tray &mdash; choose a resume file</label>
+            <input
+              type="file"
+              id="resume-file"
+              name="resume_file"
+              class="tray-file-input"
+              accept=".pdf,.docx,.txt,.doc"
+            >
+            <p class="tray-filename" id="tray-filename" aria-live="polite">No file chosen. PDF, DOCX, or TXT up to 8 MB.</p>
+          </div>
+
           <div class="form-group">
-            <label class="form-label" for="lab-resume-text">Resume text</label>
-            <textarea id="lab-resume-text" class="form-textarea" style="min-height:200px;" required placeholder="Paste your resume summary, experience bullets, projects, education, and skills here (minimum 40 characters)..."></textarea>
+            <label class="form-label" for="target-role">Target role (optional)</label>
+            <select id="target-role" name="target_role" class="form-select">
+              <option value="">General ATS check</option>
+              <option value="Backend Engineer" {% if resume_data and resume_data.target_role == 'Backend Engineer' %}selected{% endif %}>Backend Engineer</option>
+              <option value="Frontend Engineer" {% if resume_data and resume_data.target_role == 'Frontend Engineer' %}selected{% endif %}>Frontend Engineer</option>
+              <option value="Full-Stack Engineer">Full-Stack Engineer</option>
+              <option value="Data Scientist">Data Scientist</option>
+              <option value="Data Engineer">Data Engineer</option>
+              <option value="Product Designer">Product Designer</option>
+              <option value="Product Manager">Product Manager</option>
+            </select>
           </div>
-          <button type="submit" id="lab-text-btn" class="btn btn-primary">{{ icon('activity', 'icon icon-sm') }} Analyze resume text</button>
-        </form>
-      </div>
 
-      <!-- File upload mode -->
-      <div id="panel-upload" style="display:none;">
-        <form id="lab-upload-form">
           <div class="form-group">
-            <label class="form-label" for="lab-resume-file">Choose resume document</label>
-            <div class="panel-muted" style="padding:20px;border:2px dashed var(--border-strong);text-align:center;">
-              <span class="icon-tile icon-tile-violet" style="margin-bottom:10px;">{{ icon('upload', 'icon icon-lg') }}</span>
-              <input type="file" id="lab-resume-file" class="form-input" accept=".pdf,.docx,.txt" required style="max-width:360px;margin:0 auto;">
-              <div class="form-hint">Supported formats: PDF, DOCX, TXT. Maximum file size: 8 MB.</div>
-            </div>
+            <label class="form-label" for="resume-text">Or paste resume text</label>
+            <textarea
+              id="resume-text"
+              name="resume_text"
+              class="form-textarea"
+              placeholder="Paste your resume text here (at least 40 characters)..."
+            ></textarea>
+            <span class="form-hint">Plain text, PDF, DOCX, and TXT files are supported.</span>
           </div>
-          <button type="submit" id="lab-upload-btn" class="btn btn-primary">{{ icon('upload', 'icon icon-sm') }} Upload &amp; analyze</button>
-        </form>
-      </div>
-    </div>
 
-    <!-- Analysis Output -->
-    <div class="card card-accent-emerald" id="lab-result-card" style="display:none;">
-      <div class="card-header">
-        <div style="display:flex;align-items:center;gap:10px;">
-          <span class="icon-tile icon-tile-emerald" style="width:34px;height:34px;border-radius:9px;">{{ icon('check-circle', 'icon icon-sm') }}</span>
-          <h2 class="card-title">Analysis Results</h2>
-        </div>
-        <span class="badge badge-success badge-dot" id="lab-saved-badge">Saved to profile</span>
-      </div>
-      <div id="lab-result-body"></div>
-    </div>
-  </div>
-
-  <!-- Right Rail: Previous Analyses -->
-  <div style="display:flex;flex-direction:column;gap:18px;">
-    {% set ats_val = resume_data.ats_score or 0 %}
-    {% set ats_clamped = [ats_val, 100]|min %}
-    {% set ats_circ = 238.76 %}
-    {% set ats_offset = ats_circ - (ats_clamped / 100.0) * ats_circ %}
-    {% set ats_color = '#059669' if ats_val >= 75 else ('#D97706' if ats_val >= 50 else ('#E11D48' if ats_val > 0 else '#94A3B8')) %}
-    <div class="card card-accent-blue">
-      <div class="card-header">
-        <h3 class="card-title" style="font-size:1rem;">Current Baseline</h3>
-        <span class="badge badge-accent">Profile</span>
-      </div>
-      {% if resume_data.ats_score %}
-        <div style="display:flex;align-items:center;gap:16px;margin-bottom:12px;">
-          <div class="score-ring-wrap" style="width:78px;height:78px;">
-            <svg class="score-ring-svg" style="width:78px;height:78px;" viewBox="0 0 92 92">
-              <circle class="score-ring-track" cx="46" cy="46" r="38"></circle>
-              <circle class="score-ring-fill" cx="46" cy="46" r="38" stroke="{{ ats_color }}" stroke-dasharray="{{ ats_circ }}" stroke-dashoffset="{{ ats_offset }}"></circle>
-            </svg>
-            <div class="score-ring-label">
-              <span class="score-ring-num tabular" style="font-size:1.2rem;">{{ resume_data.ats_score }}</span>
-              <span class="score-ring-sub">/ 100</span>
-            </div>
-          </div>
           <div>
-            <div style="font-family:var(--font-display);font-weight:800;font-size:1rem;color:var(--ink);">ATS Parse Score</div>
-            <div style="font-size:0.86rem;color:var(--ink-muted);margin-top:2px;">Overall quality: <strong class="tabular">{{ resume_data.overall_score }}/100</strong></div>
+            <button type="submit" id="check-submit-btn" class="btn btn-primary btn-lg">Check resume</button>
           </div>
-        </div>
-        {% if resume_data.skills_found %}
-          <div class="tag-list" style="margin-top:10px;">
-            {% for s in resume_data.skills_found[:8] %}<span class="tag">{{ s }}</span>{% endfor %}
-          </div>
-        {% endif %}
-      {% else %}
-        <p style="font-size:0.89rem;margin:0;">No analysis saved yet. Paste or upload a resume to establish your ATS baseline.</p>
-      {% endif %}
-    </div>
-
-    <div class="card card-accent-amber">
-      <div class="card-header">
-        <h3 class="card-title" style="font-size:1rem;">Recent Checks</h3>
-      </div>
-      {% if analyses %}
-        <div style="display:flex;flex-direction:column;gap:10px;">
-          {% for a in analyses %}
-            <div style="padding:10px 12px;border-radius:10px;background:var(--surface-hover);border:1px solid var(--border);font-size:0.86rem;">
-              <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
-                <strong>{{ a.target_role or 'General ATS' }}</strong>
-                <span class="badge {{ 'badge-success' if a.ats_score >= 75 else ('badge-warning' if a.ats_score >= 50 else 'badge-danger') }} tabular">{{ a.ats_score }}/100</span>
-              </div>
-              <div style="color:var(--ink-muted);font-size:0.78rem;margin-top:3px;" class="tabular">{{ a.created_at[:16].replace('T', ' ') }}</div>
+          <noscript>
+            <div class="panel-muted">
+              Interactive resume scoring requires JavaScript in this browser session. All guide text, sample criteria, and navigation links remain readable.
             </div>
-          {% endfor %}
+          </noscript>
+        </form>
+      </div>
+
+      <!-- Right Column: Editor's Report -->
+      <div class="resume-report-col">
+        <!-- Pre-check placeholder -->
+        <div class="report-sheet report-sheet-empty" id="report-empty">
+          <h2>Editor&rsquo;s report</h2>
+          <p>Your score and fixes will appear here.</p>
         </div>
-      {% else %}
-        <p style="font-size:0.86rem;margin:0;">Your past resume checks will appear here.</p>
-      {% endif %}
+
+        <!-- Populated report (pure DOM, zero innerHTML, never highlights user lines) -->
+        <article class="report-sheet" id="report-sheet" aria-live="polite" hidden>
+          <header class="report-score-head">
+            <div class="report-score-block">
+              <span class="report-score-label">ATS score</span>
+              <div>
+                <span class="report-score-value" id="report-ats-score">0</span>
+                <span class="report-score-denom">/ 100</span>
+              </div>
+            </div>
+            <div class="report-meta-block">
+              <div class="report-grade" id="report-grade"></div>
+              <div class="report-wordcount" id="report-word-count"></div>
+            </div>
+          </header>
+
+          <h3 class="report-subhead">Checklist</h3>
+          <ul class="editor-checklist" id="report-checklist"></ul>
+
+          <h3 class="report-subhead">Fixes</h3>
+          <ol class="fix-list" id="report-fixes"></ol>
+        </article>
+      </div>
     </div>
   </div>
-</div>
+</section>
 {% endblock %}
 
 {% block scripts %}
 <script>
-(function() {
-  document.querySelectorAll('.tabs .tab-btn').forEach(btn => {
-    btn.addEventListener('click', function() {
-      document.querySelectorAll('.tabs .tab-btn').forEach(b => b.classList.remove('active'));
-      this.classList.add('active');
-      const t = this.getAttribute('data-tab');
-      document.getElementById('panel-paste').style.display = t === 'paste' ? 'block' : 'none';
-      document.getElementById('panel-upload').style.display = t === 'upload' ? 'block' : 'none';
-    });
-  });
+(function () {
+  'use strict';
 
-  function renderResult(r) {
-    const card = document.getElementById('lab-result-card');
-    const body = document.getElementById('lab-result-body');
-    const score = Math.max(0, Math.min(100, Number(r.ats_score) || 0));
-    const circumference = 2 * Math.PI * 38;
-    const offset = circumference - (score / 100) * circumference;
-    const ringColor = score >= 75 ? '#059669' : (score >= 55 ? '#D97706' : '#E11D48');
+  var root = document.getElementById('resume-check-root');
+  var form = document.getElementById('resume-check-form');
+  var tray = document.getElementById('paper-tray');
+  var fileInput = document.getElementById('resume-file');
+  var filenameEl = document.getElementById('tray-filename');
+  var textInput = document.getElementById('resume-text');
+  var roleSelect = document.getElementById('target-role');
+  var submitBtn = document.getElementById('check-submit-btn');
+  var errorBox = document.getElementById('check-error');
+  var emptyBox = document.getElementById('report-empty');
+  var reportSheet = document.getElementById('report-sheet');
 
-    let html = '<div class="stat-grid" style="grid-template-columns:repeat(3,minmax(0,1fr));">'
-      + '<div class="stat-card accent-emerald"><div class="stat-label">ATS Parse Score</div><div class="stat-value tabular" style="color:' + ringColor + ';">' + CA.esc(score) + '/100</div></div>'
-      + '<div class="stat-card accent-blue"><div class="stat-label">Overall Quality</div><div class="stat-value tabular">' + CA.esc(r.overall_score) + '/100</div></div>'
-      + '<div class="stat-card accent-violet"><div class="stat-label">Word Count</div><div class="stat-value tabular">' + CA.esc(r.word_count) + '</div></div>'
-      + '</div>';
+  if (!form) return;
 
-    if (r.breakdown) {
-      html += '<div style="margin:16px 0;display:flex;flex-direction:column;gap:12px;">';
-      [['ATS Structure', r.breakdown.ats, ''], ['Keyword Match', r.breakdown.keywords, 'emerald'], ['Formatting', r.breakdown.format, 'violet'], ['Completeness', r.breakdown.completeness, '']].forEach(pair => {
-        const val = pair[1] || 0;
-        const cls = val >= 70 ? pair[2] : (val >= 45 ? 'warn' : 'danger');
-        html += '<div><div style="display:flex;justify-content:space-between;font-size:0.87rem;margin-bottom:5px;font-weight:600;">'
-          + '<span>' + CA.esc(pair[0]) + '</span><strong class="tabular">' + CA.esc(val) + '%</strong></div>'
-          + '<div class="progress-track"><div class="progress-fill ' + cls + '" style="width:' + val + '%;"></div></div></div>';
-      });
-      html += '</div>';
-    }
+  var droppedFile = null;
 
-    if (r.role_match) {
-      html += '<div class="panel-muted" style="margin:16px 0;">'
-        + '<strong>Target Role Match (' + CA.esc(r.role_match.target_role) + '): ' + CA.esc(r.role_match.match_percentage) + '%</strong>';
-      if (r.role_match.matched_skills.length) {
-        html += '<div class="tag-list" style="margin-top:10px;">' + r.role_match.matched_skills.map(s => '<span class="tag tag-matched">' + CA.esc(s) + '</span>').join('') + '</div>';
-      }
-      if (r.role_match.missing_skills.length) {
-        html += '<div style="font-size:0.82rem;font-weight:700;color:var(--rose);margin-top:12px;">Missing keywords for this role:</div>'
-          + '<div class="tag-list" style="margin-top:6px;">' + r.role_match.missing_skills.map(s => '<span class="tag tag-missing">' + CA.esc(s) + '</span>').join('') + '</div>';
-      }
-      html += '</div>';
-    }
-
-    if (r.skills_found && r.skills_found.length) {
-      html += '<div style="margin:14px 0;"><div class="form-label">Detected skills</div><div class="tag-list">'
-        + r.skills_found.map(s => '<span class="tag">' + CA.esc(s) + '</span>').join('') + '</div></div>';
-    }
-
-    if (r.recommendations && r.recommendations.length) {
-      html += '<div style="margin-top:14px;"><div class="form-label">Recommended fixes</div><ul style="margin:6px 0 0;padding-left:18px;color:var(--ink-secondary);font-size:0.9rem;">'
-        + r.recommendations.map(rec => '<li style="margin-bottom:6px;">' + CA.esc(rec) + '</li>').join('') + '</ul></div>';
-    }
-
-    body.innerHTML = html;
-    card.style.display = 'block';
-    card.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  function showError(msg) {
+    errorBox.textContent = String(msg || 'Could not check this resume.');
+    errorBox.hidden = false;
   }
 
-  document.getElementById('lab-text-form').addEventListener('submit', async function(e) {
+  function clearError() {
+    errorBox.textContent = '';
+    errorBox.hidden = true;
+  }
+
+  function updateFilenameDisplay(file) {
+    if (file && file.name) {
+      filenameEl.textContent = 'Selected file: ' + file.name;
+      filenameEl.classList.add('has-file');
+    } else {
+      filenameEl.textContent = 'No file chosen. PDF, DOCX, or TXT up to 8 MB.';
+      filenameEl.classList.remove('has-file');
+    }
+  }
+
+  fileInput.addEventListener('change', function () {
+    droppedFile = null;
+    var f = fileInput.files && fileInput.files[0] ? fileInput.files[0] : null;
+    updateFilenameDisplay(f);
+    clearError();
+  });
+
+  tray.addEventListener('dragover', function (e) {
     e.preventDefault();
-    const text = document.getElementById('lab-resume-text').value.trim();
-    const btn = document.getElementById('lab-text-btn');
-    if (text.length < 40) { CA.toast('Please paste at least 40 characters.', 'error'); return; }
-    btn.disabled = true; btn.textContent = 'Analyzing...';
-    try {
-      const fd = new FormData();
-      fd.append('resume_text', text);
-      fd.append('target_role', document.getElementById('lab-target-role').value);
-      const res = await CA.apiJson('/app/resume-lab/analyze', { method: 'POST', body: fd });
-      if (res.success && res.result) {
-        renderResult(res.result);
-        CA.toast('Resume analyzed and saved to your profile.', 'success');
-      } else {
-        CA.toast(res.error || 'Analysis failed.', 'error');
-      }
-    } finally {
-      btn.disabled = false; btn.textContent = 'Analyze resume text';
+    tray.classList.add('is-dragover');
+  });
+
+  tray.addEventListener('dragleave', function () {
+    tray.classList.remove('is-dragover');
+  });
+
+  tray.addEventListener('drop', function (e) {
+    e.preventDefault();
+    tray.classList.remove('is-dragover');
+    if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files.length) {
+      droppedFile = e.dataTransfer.files[0];
+      try {
+        fileInput.files = e.dataTransfer.files;
+      } catch (err) {}
+      updateFilenameDisplay(droppedFile);
+      clearError();
     }
   });
 
-  document.getElementById('lab-upload-form').addEventListener('submit', async function(e) {
+  function createStatusIcon(isFound) {
+    var svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    svg.setAttribute('class', 'icon icon-sm');
+    svg.setAttribute('viewBox', '0 0 24 24');
+    svg.setAttribute('aria-hidden', 'true');
+    svg.style.stroke = 'currentColor';
+    svg.style.strokeWidth = '2.25';
+    svg.style.fill = 'none';
+    svg.style.strokeLinecap = 'round';
+    svg.style.strokeLinejoin = 'round';
+
+    if (isFound) {
+      var poly = document.createElementNS('http://www.w3.org/2000/svg', 'polyline');
+      poly.setAttribute('points', '20 6 9 17 4 12');
+      svg.appendChild(poly);
+    } else {
+      var line1 = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+      line1.setAttribute('x1', '6');
+      line1.setAttribute('y1', '12');
+      line1.setAttribute('x2', '18');
+      line1.setAttribute('y2', '12');
+      svg.appendChild(line1);
+    }
+    return svg;
+  }
+
+  function addChecklistRow(listEl, label, detailText, passed) {
+    var li = document.createElement('li');
+    li.className = 'editor-check-item';
+
+    var main = document.createElement('div');
+    main.className = 'editor-check-main';
+
+    var nameSpan = document.createElement('span');
+    nameSpan.className = 'editor-check-name';
+    nameSpan.textContent = label;
+    main.appendChild(nameSpan);
+
+    if (detailText) {
+      var detailP = document.createElement('p');
+      detailP.className = 'editor-check-detail';
+      detailP.textContent = detailText;
+      main.appendChild(detailP);
+    }
+
+    var status = document.createElement('span');
+    status.className = 'editor-status ' + (passed ? 'status-found' : 'status-missing');
+    status.appendChild(createStatusIcon(passed));
+
+    var word = document.createElement('span');
+    word.textContent = passed ? 'Found' : 'Missing';
+    status.appendChild(word);
+
+    li.appendChild(main);
+    li.appendChild(status);
+    listEl.appendChild(li);
+  }
+
+  function renderEditorReport(details) {
+    var score = typeof details.ats_score === 'number' ? details.ats_score : parseInt(details.ats_score, 10) || 0;
+    var grade = String(details.grade || '—');
+    var wordCount = typeof details.word_count === 'number' ? details.word_count : parseInt(details.word_count, 10) || 0;
+    var sectionsFound = Array.isArray(details.sections_found) ? details.sections_found.map(function (s) { return String(s).toLowerCase(); }) : [];
+    var verbsFound = Array.isArray(details.action_verbs_found) ? details.action_verbs_found.map(String) : [];
+    var hasMetrics = Boolean(details.has_quantified_metrics);
+    var bulletCount = typeof details.bullet_count === 'number' ? details.bullet_count : parseInt(details.bullet_count, 10) || 0;
+    var suggestions = Array.isArray(details.suggestions) ? details.suggestions.map(String) : [];
+
+    document.getElementById('report-ats-score').textContent = String(score);
+    document.getElementById('report-grade').textContent = 'Grade: ' + grade;
+    document.getElementById('report-word-count').textContent = wordCount + (wordCount === 1 ? ' word' : ' words');
+
+    // Ruled checklist
+    var checklist = document.getElementById('report-checklist');
+    while (checklist.firstChild) checklist.removeChild(checklist.firstChild);
+
+    var expectedSections = [
+      ['contact', 'Contact section'],
+      ['summary', 'Summary section'],
+      ['experience', 'Experience section'],
+      ['education', 'Education section'],
+      ['skills', 'Skills section']
+    ];
+    expectedSections.forEach(function (pair) {
+      var found = sectionsFound.indexOf(pair[0]) !== -1;
+      addChecklistRow(checklist, pair[1], '', found);
+    });
+
+    var hasStrongVerbs = verbsFound.length >= 4;
+    addChecklistRow(
+      checklist,
+      'Action verbs',
+      verbsFound.length ? verbsFound.join(', ') : 'No strong action verbs detected',
+      hasStrongVerbs
+    );
+
+    addChecklistRow(
+      checklist,
+      'Quantified numbers',
+      hasMetrics ? 'Includes at least one measurable result' : 'No measurable number detected',
+      hasMetrics
+    );
+
+    addChecklistRow(
+      checklist,
+      'Bullet lines',
+      bulletCount > 0 ? bulletCount + (bulletCount === 1 ? ' bullet line' : ' bullet lines') : 'No bullet lines detected',
+      bulletCount > 0
+    );
+
+    // Numbered fixes
+    var fixesEl = document.getElementById('report-fixes');
+    while (fixesEl.firstChild) fixesEl.removeChild(fixesEl.firstChild);
+
+    if (suggestions.length) {
+      suggestions.forEach(function (s) {
+        var li = document.createElement('li');
+        li.textContent = s;
+        fixesEl.appendChild(li);
+      });
+    } else {
+      var li = document.createElement('li');
+      li.textContent = 'All core ATS checks passed. Keep your phrasing direct and specific.';
+      fixesEl.appendChild(li);
+    }
+
+    emptyBox.hidden = true;
+    reportSheet.hidden = false;
+
+    return { score: score, grade: grade, firstFix: suggestions[0] || '' };
+  }
+
+  form.addEventListener('submit', async function (e) {
     e.preventDefault();
-    const fileEl = document.getElementById('lab-resume-file');
-    const btn = document.getElementById('lab-upload-btn');
-    if (!fileEl.files || !fileEl.files[0]) { CA.toast('Please select a file first.', 'error'); return; }
-    btn.disabled = true; btn.textContent = 'Uploading & analyzing...';
+    clearError();
+
+    var selectedFile = droppedFile || (fileInput.files && fileInput.files[0] ? fileInput.files[0] : null);
+    var pastedText = textInput.value.trim();
+    var targetRole = roleSelect ? roleSelect.value : '';
+
+    if (!selectedFile && !pastedText) {
+      showError('Upload a resume file (PDF, DOCX, TXT) or paste your resume text.');
+      return;
+    }
+
+    if (!selectedFile && pastedText && pastedText.length < 40) {
+      showError('Please paste at least 40 characters of resume text to analyze.');
+      return;
+    }
+
+    submitBtn.disabled = true;
+    submitBtn.textContent = 'Checking...';
+
     try {
-      const fd = new FormData();
-      fd.append('resume', fileEl.files[0]);
-      fd.append('target_role', document.getElementById('lab-target-role').value);
-      const res = await CA.apiJson('/app/resume-lab/analyze', { method: 'POST', body: fd });
-      if (res.success && res.result) {
-        renderResult(res.result);
-        CA.toast('Resume analyzed and saved to your profile.', 'success');
+      var fd = new FormData();
+      var endpoint = '/app/resume-lab/analyze';
+
+      if (selectedFile) {
+        fd.append('resume_file', selectedFile);
       } else {
-        CA.toast(res.error || 'Could not read file.', 'error');
+        fd.append('resume_text', pastedText);
       }
+      if (targetRole) {
+        fd.append('target_role', targetRole);
+      }
+
+      var res = await window.CA.apiJson(endpoint, { method: 'POST', body: fd });
+      if (!res || !res.success) {
+        showError((res && res.error) || 'Could not read this resume.');
+        return;
+      }
+
+      var payload = res.result || res;
+      var details = payload.ats_details || payload;
+      var rendered = renderEditorReport(details);
+
+      // Save check to per-user history (newest first) so Dashboard displays real checks
+      var uid = root ? root.getAttribute('data-user-id') : '';
+      if (uid && window.CA && window.CA.history) {
+        window.CA.history.append(uid, {
+          ats_score: rendered.score,
+          grade: rendered.grade,
+          target_role: targetRole || 'General check',
+          next_fix: rendered.firstFix,
+          date: new Date().toISOString().slice(0, 16).replace('T', ' ')
+        });
+      }
+    } catch (err) {
+      showError('Network error while checking your resume. Please try again.');
     } finally {
-      btn.disabled = false; btn.textContent = 'Upload & analyze';
+      submitBtn.disabled = false;
+      submitBtn.textContent = 'Check resume';
     }
   });
 })();
