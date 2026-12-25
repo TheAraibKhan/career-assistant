@@ -1,0 +1,57 @@
+{% extends 'workspace_base.html' %}
+{% set area = 'plan' %}
+
+{% block title %}Your plan — Career Assistant{% endblock %}
+
+{% macro task_row(task) %}
+  <li class="guide-task{% if task.done %} done{% endif %}">
+    <div class="guide-task-text">
+      <span class="guide-task-title">{{ task.title }}</span>
+      {% if task.done %}<span class="guide-task-meta">Done</span>{% endif %}
+    </div>
+    <form method="POST" action="{{ url_for('guide.toggle_task', task_code=task.code) }}" class="guide-task-form">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="done" value="{{ '0' if task.done else '1' }}">
+      <button type="submit" class="btn btn-secondary btn-sm">{{ 'Mark not done' if task.done else 'Mark done' }}</button>
+    </form>
+  </li>
+{% endmacro %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1>Your plan</h1>
+  </div>
+</div>
+
+{% if not snap.has_profile %}
+  <section class="guide-card">
+    <p class="guide-next-title">Choose the job you are aiming for.</p>
+    <a class="btn btn-primary" href="{{ url_for('career_ai.onboarding') }}">Choose a role</a>
+  </section>
+{% elif snap.total_count == 0 %}
+  <section class="guide-card">
+    <p class="guide-next-title">No tasks yet. See your gaps to create them.</p>
+    <a class="btn btn-primary" href="{{ url_for('guide.gaps') }}">See my gaps</a>
+  </section>
+{% else %}
+  <section class="guide-block" aria-labelledby="week-heading">
+    <h2 id="week-heading">This week</h2>
+    {% if snap.this_week %}
+      <ul class="guide-task-list">
+        {% for task in snap.this_week %}{{ task_row(task) }}{% endfor %}
+      </ul>
+    {% else %}
+      <p>Nothing left to do this week.</p>
+    {% endif %}
+  </section>
+
+  <section class="guide-block" aria-labelledby="all-heading">
+    <h2 id="all-heading">All tasks</h2>
+    <p>{{ snap.done_count }} of {{ snap.total_count }} tasks done.</p>
+    <ul class="guide-task-list">
+      {% for task in snap.tasks %}{{ task_row(task) }}{% endfor %}
+    </ul>
+  </section>
+{% endif %}
+{% endblock %}

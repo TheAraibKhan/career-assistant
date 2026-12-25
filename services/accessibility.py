@@ -175,6 +175,8 @@ class GDPRCompliance:
             'usage_tracking_monthly',
             'user_feedback',
             'accessibility_usage',
+            'guide_profiles',
+            'guide_tasks',
         ]
 
         for table in tables_to_clear:

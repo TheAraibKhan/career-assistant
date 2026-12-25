@@ -781,6 +781,29 @@ def create_table():
     except Exception:
         pass
 
+    # Career guide (Section B): the Start form and the tasks made from gaps
+    db.execute('''
+        CREATE TABLE IF NOT EXISTS guide_profiles (
+            user_id TEXT PRIMARY KEY,
+            role TEXT NOT NULL,
+            skills TEXT NOT NULL DEFAULT '[]',
+            hours_per_week INTEGER NOT NULL,
+            updated_at TEXT NOT NULL
+        )
+    ''')
+    db.execute('''
+        CREATE TABLE IF NOT EXISTS guide_tasks (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            user_id TEXT NOT NULL,
+            code TEXT NOT NULL,
+            skill TEXT NOT NULL,
+            title TEXT NOT NULL,
+            done INTEGER NOT NULL DEFAULT 0,
+            done_at TEXT,
+            UNIQUE (user_id, code)
+        )
+    ''')
+
     db.commit()
 
 

@@ -6,10 +6,10 @@
 <div class="page-header">
   <div>
     <h1>Career Profile Setup</h1>
-    <p>Tell us your current stage, skills, and goals. Saving updates your roadmap, skill gaps, and guidance plan together.</p>
+    <p>Choose the job you are aiming for, tick the skills you already have, and tell us your weekly hours.</p>
   </div>
   <div class="page-actions">
-    <a href="{{ url_for('career_ai.dashboard') }}" class="btn btn-secondary btn-sm">Back to Dashboard</a>
+    <a href="{{ url_for('career_ai.dashboard') }}" class="btn btn-secondary btn-sm">Back to your next step</a>
   </div>
 </div>
 
@@ -17,6 +17,38 @@
   <div class="card">
     <form id="onboarding-form">
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+      <div class="form-group">
+        <label class="form-label">Job you are aiming for</label>
+        <div class="checkbox-grid">
+          {% for role in roles %}
+            <label class="check-chip">
+              <input type="radio" name="guide_role" value="{{ role.id }}" {% if snap.role_id == role.id %}checked{% endif %} required>
+              <span>{{ role.name }}</span>
+            </label>
+          {% endfor %}
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label class="form-label">Skills you already have</label>
+        <div class="form-hint">Tick only skills you can use now. Naming a skill in your resume does not tick it here.</div>
+        <div class="checkbox-grid">
+          {% for skill in all_skills %}
+            <label class="check-chip">
+              <input type="checkbox" name="guide_skills" value="{{ skill }}" {% if skill in snap.ticked_skills %}checked{% endif %}>
+              <span>{{ skill }}</span>
+            </label>
+          {% endfor %}
+        </div>
+      </div>
+
+      <div class="form-group" style="max-width:260px;">
+        <label class="form-label" for="hours_per_week">Hours you can study each week</label>
+        <input type="number" id="hours_per_week" name="hours_per_week" class="form-input" min="1" max="40" step="1" required value="{{ snap.hours_per_week or '' }}" placeholder="For example, 6">
+        <div class="form-hint">A whole number from 1 to 40.</div>
+      </div>
+
       <div class="form-group">
         <label class="form-label">What stage are you currently in?</label>
         <div class="checkbox-grid">
@@ -28,12 +60,6 @@
             </label>
           {% endfor %}
         </div>
-      </div>
-
-      <div class="form-group">
-        <label class="form-label" for="skills">Current skills (comma-separated)</label>
-        <input type="text" id="skills" name="skills" class="form-input" value="{{ profile['profile']['skills']|join(', ') if profile['profile']['skills'] else '' }}" placeholder="Python, SQL, Git, HTML, Communication">
-        <div class="form-hint">List tools and subjects you already have working familiarity with.</div>
       </div>
 
       <div class="form-group">
@@ -62,17 +88,8 @@
         </div>
       </div>
 
-      <div class="form-group" style="max-width:260px;">
-        <label class="form-label" for="daily_time">Focused study time available daily (hours)</label>
-        <select id="daily_time" name="daily_time" class="form-select">
-          {% for h in [1, 2, 3, 4, 5] %}
-            <option value="{{ h }}" {% if (profile['profile'].daily_time or 1) == h %}selected{% endif %}>{{ h }} hour{{ '' if h == 1 else 's' }} / day</option>
-          {% endfor %}
-        </select>
-      </div>
-
       <div id="onboarding-status" style="display:none;margin-bottom:12px;"></div>
-      <button type="submit" id="onboarding-submit" class="btn btn-primary">Save profile &amp; generate roadmap</button>
+      <button type="submit" id="onboarding-submit" class="btn btn-primary">Save profile</button>
     </form>
   </div>
 </div>
@@ -88,38 +105,30 @@
     btn.disabled = true;
     btn.textContent = 'Saving...';
 
-    const phase = (document.querySelector('input[name="phase"]:checked') || {}).value || 'college';
-    const interests = Array.from(document.querySelectorAll('input[name="interests"]:checked')).map(el => el.value);
-    const goals = Array.from(document.querySelectorAll('input[name="goals"]:checked')).map(el => el.value);
-    const skills = document.getElementById('skills').value;
-    const daily_time = document.getElementById('daily_time').value;
-
-    const body = new URLSearchParams();
-    body.append('phase', phase);
-    body.append('skills', skills);
-    body.append('daily_time', daily_time);
-    interests.forEach(v => body.append('interests', v));
-    goals.forEach(v => body.append('goals', v));
+    // FormData is sent as-is (the browser sets the multipart type), so the server reads request.form.
+    const body = new FormData();
+    const pick = (name) => document.querySelector('input[name="' + name + '"]:checked');
+    body.append('phase', (pick('phase') || {}).value || 'college');
+    body.append('guide_role', (pick('guide_role') || {}).value || '');
+    body.append('hours_per_week', document.getElementById('hours_per_week').value);
+    document.querySelectorAll('input[name="guide_skills"]:checked').forEach(el => body.append('guide_skills', el.value));
+    document.querySelectorAll('input[name="interests"]:checked').forEach(el => body.append('interests', el.value));
+    document.querySelectorAll('input[name="goals"]:checked').forEach(el => body.append('goals', el.value));
 
     try {
-      const res = await CA.apiJson('/app/onboarding', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-        body: body.toString()
-      });
+      const res = await CA.apiJson('/app/onboarding', { method: 'POST', body: body });
       if (res.success) {
-        CA.toast('Profile saved — roadmap updated.', 'success');
         window.location.href = res.redirect || '/app';
       } else {
         statusBox.className = 'alert alert-error';
-        statusBox.textContent = res.error || 'Could not save profile.';
+        statusBox.textContent = res.error || 'Could not save your profile.';
         statusBox.style.display = 'block';
       }
     } catch (err) {
-      CA.toast('Network error while saving profile.', 'error');
+      CA.toast('Network error while saving your profile.', 'error');
     } finally {
       btn.disabled = false;
-      btn.textContent = 'Save profile & generate roadmap';
+      btn.textContent = 'Save profile';
     }
   });
 })();

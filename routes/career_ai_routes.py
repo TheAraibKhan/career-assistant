@@ -21,6 +21,7 @@ from services.skill_gap_analyzer import normalize_priority_gaps
 from services.ai_chatbot_service import CareerChatbot
 from services.user_experience import UserOnboarding
 from services.saas_service import UsageTracker, SubscriptionManager
+from services import plan_service, catalog
 
 career_ai_bp = Blueprint('career_ai', __name__)
 
@@ -225,66 +226,9 @@ def _build_project_catalog(profile):
 @career_ai_bp.route('/app', methods=['GET'])
 @login_required
 def dashboard():
-    user_id = get_authenticated_user_id()
-    profile = get_user_profile(user_id)
-    roadmap = _normalize_roadmap(generate_roadmap(profile['profile'], profile['stats']), profile['profile'])
-    resume_data = profile['resume_data']
-
-    db = get_db()
-    uid = str(user_id)
-    completed_steps = _get_completed_roadmap_steps(db, uid)
-    completed_tasks = _get_completed_tasks(db, uid)
-
-    # Enrich roadmap items with persisted completion state
-    roadmap_items = [dict(i) for i in roadmap.get('items', [])[:4]]
-    for item in roadmap_items:
-        step_key = item['step_key']
-        item['completed'] = (step_key in completed_steps) or (item.get('title') in completed_tasks)
-
-    recent_activities = [
-        dict(r) for r in db.execute(
-            'SELECT activity_type, xp_earned, description, created_at FROM activity_log WHERE user_id = ? ORDER BY created_at DESC LIMIT 6',
-            (uid,)
-        ).fetchall()
-    ]
-    onboarding = UserOnboarding.get_onboarding_progress(user_id)
-
-    # Fetch active action plan (today's pending actions) for direct engagement
-    today_actions = [
-        dict(r) for r in db.execute(
-            "SELECT id, action_title, action_description, time_commitment, status, xp_reward FROM action_plans WHERE user_id = ? AND status = 'pending' ORDER BY id ASC LIMIT 4",
-            (uid,)
-        ).fetchall()
-    ]
-    active_role_row = db.execute('SELECT target_role FROM career_timeline WHERE user_id = ?', (uid,)).fetchone()
-    target_role = (active_role_row['target_role'] if active_role_row and active_role_row['target_role'] else '') or resume_data.get('target_role') or (profile['profile'].get('interests')[0] if profile['profile'].get('interests') else 'Not set yet')
-
-    gap_row = db.execute('SELECT priority_gaps FROM skill_gap_analysis WHERE user_id = ?', (uid,)).fetchone()
-    top_gaps = []
-    if gap_row and gap_row['priority_gaps']:
-        norm = normalize_priority_gaps(gap_row['priority_gaps'])
-        top_gaps = [g.get('skill', '') for g in norm.get('core_gaps', [])[:4] if g.get('skill')]
-
-    drafts_count = db.execute('SELECT COUNT(*) FROM resume_drafts WHERE user_id = ?', (uid,)).fetchone()[0]
-    completed_projects_count = db.execute("SELECT COUNT(*) FROM user_project_progress WHERE user_id = ? AND status = 'completed'", (uid,)).fetchone()[0]
-
-    return render_template(
-        'career_ai/dashboard.html',
-        profile=profile,
-        stats=profile['stats'],
-        user_name=profile['user'].get('full_name', 'Member'),
-        phase_label=get_phase_label(profile['user'].get('phase', 'college')),
-        readiness=profile['stats'].get('career_readiness', 0),
-        roadmap_preview=roadmap_items,
-        resume_data=resume_data,
-        onboarding=onboarding,
-        recent_activities=recent_activities,
-        today_actions=today_actions,
-        target_role=target_role,
-        top_gaps=top_gaps,
-        drafts_count=drafts_count,
-        completed_projects_count=completed_projects_count,
-    )
+    uid = str(get_authenticated_user_id())
+    snap = plan_service.snapshot(uid)
+    return render_template('career_ai/dashboard.html', snap=snap)
 
 
 @career_ai_bp.route('/app/onboarding', methods=['GET', 'POST'])
@@ -294,14 +238,28 @@ def onboarding():
     profile = get_user_profile(user_id)
     if request.method == 'POST':
         interests = request.form.getlist('interests')
-        skills_raw = request.form.get('skills', '')
-        skills = [s.strip() for s in skills_raw.split(',') if s.strip()]
         phase = request.form.get('phase', 'college')
         goals = request.form.getlist('goals')
-        try:
-            daily_time = max(1, min(8, int(request.form.get('daily_time', 1))))
-        except (ValueError, TypeError):
-            daily_time = 1
+        guide_role = (request.form.get('guide_role') or '').strip()
+        if guide_role:
+            # Start form of the career guide: job, ticked skills and hours per week
+            try:
+                role_id, clean_skills, hours = plan_service.validate_profile(
+                    guide_role,
+                    request.form.getlist('guide_skills'),
+                    request.form.get('hours_per_week', ''),
+                )
+            except ValueError as e:
+                return jsonify({'success': False, 'error': str(e)}), 400
+            skills = clean_skills
+            daily_time = max(1, min(8, round(hours / 7)))
+        else:
+            # Older form with free-text skills (kept so existing saves still work)
+            skills = [s.strip() for s in request.form.get('skills', '').split(',') if s.strip()]
+            try:
+                daily_time = max(1, min(8, int(request.form.get('daily_time', 1))))
+            except (ValueError, TypeError):
+                daily_time = 1
         update_user_profile(user_id, {
             'interests': interests or ['Tech'],
             'skills': skills or ['Python'],
@@ -309,9 +267,15 @@ def onboarding():
             'goals': goals or ['Land first role'],
             'daily_time': daily_time,
         })
+        if guide_role:
+            plan_service.save_profile(str(user_id), role_id, clean_skills, hours)
         UserOnboarding.update_onboarding_step(user_id, 'profile', True)
         return jsonify({'success': True, 'redirect': url_for('career_ai.dashboard')})
-    return render_template('career_ai/onboarding.html', profile=profile)
+    snap = plan_service.snapshot(str(user_id))
+    return render_template(
+        'career_ai/onboarding.html', profile=profile, snap=snap,
+        roles=catalog.ROLES, all_skills=catalog.all_skills(),
+    )
 
 
 @career_ai_bp.route('/app/roadmap', methods=['GET'])

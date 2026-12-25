@@ -469,6 +469,14 @@ def score_ats(text: str, target_role: str = "Software Engineer") -> Dict:
     grade = 'Excellent' if total >= 80 else ('Good' if total >= 65 else ('Needs Work' if total >= 45 else 'Critical'))
     return {
         'ats_score': total,
+        'parts': [
+            {'key': 'sections', 'label': 'Resume sections', 'points': sections_score, 'max': 30},
+            {'key': 'action_verbs', 'label': 'Action verbs', 'points': action_score, 'max': 20},
+            {'key': 'metrics', 'label': 'Results with numbers', 'points': metrics_score, 'max': 15},
+            {'key': 'bullets', 'label': 'Bullet points', 'points': bullet_score, 'max': 10},
+            {'key': 'structure', 'label': 'Structure', 'points': structure_score, 'max': 10},
+            {'key': 'length', 'label': 'Length', 'points': length_score, 'max': 15},
+        ],
         'grade': grade,
         'word_count': words,
         'sections_found': sections_found,

@@ -87,6 +87,7 @@ def create_app():
     from routes.contact_routes import contact_bp
     from routes.features_routes import features_bp
     from routes.saas_routes import saas_bp
+    from routes.guide_routes import guide_bp
 
     app.register_blueprint(auth_bp)
     app.register_blueprint(admin_bp)
@@ -97,6 +98,7 @@ def create_app():
     app.register_blueprint(contact_bp)
     app.register_blueprint(features_bp)
     app.register_blueprint(saas_bp)
+    app.register_blueprint(guide_bp)
 
     # ------------------------------------------------------------------
     # Context processors & response headers
