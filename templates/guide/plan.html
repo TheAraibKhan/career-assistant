@@ -48,7 +48,7 @@
 
   <section class="guide-block" aria-labelledby="all-heading">
     <h2 id="all-heading">All tasks</h2>
-    <p>{{ snap.done_count }} of {{ snap.total_count }} tasks done.</p>
+    {% if snap.total_count %}<p>{{ snap.done_count }} of {{ snap.total_count }} tasks done.</p>{% endif %}
     <ul class="guide-task-list">
       {% for task in snap.tasks %}{{ task_row(task) }}{% endfor %}
     </ul>

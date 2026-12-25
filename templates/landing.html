@@ -26,7 +26,7 @@
         <div class="stack">
           <div class="paper back-2" aria-hidden="true"></div>
           <div class="paper back-1" aria-hidden="true"></div>
-          <article class="paper front" aria-label="Sample resume with editorial markup">
+          <article class="paper front" aria-label="Sample resume with notes">
             <div class="scan-line" aria-hidden="true"></div>
 
             <header class="resume-sheet-head">
@@ -60,7 +60,7 @@
                     </span>
                     internal REST endpoints for the campus portal.
                   </span>
-                  <span class="margin-note note-1" aria-label="Editor note: stronger verb">stronger verb</span>
+                  <span class="margin-note note-1" aria-label="Note: stronger verb">stronger verb</span>
                 </li>
                 <li class="resume-bullet">
                   <span class="resume-bullet-text">
@@ -73,7 +73,7 @@
                     </span>
                     for weekly team reports.
                   </span>
-                  <span class="margin-note note-2" aria-label="Editor note: add a number">add a number</span>
+                  <span class="margin-note note-2" aria-label="Note: add a number">add a number</span>
                 </li>
                 <li class="resume-bullet">
                   <span class="resume-bullet-text">
@@ -85,7 +85,7 @@
                     </span>
                     for twelve core endpoints.
                   </span>
-                  <span class="margin-note note-3" aria-label="Editor note: good">good</span>
+                  <span class="margin-note note-3" aria-label="Note: good">good</span>
                 </li>
               </ul>
             </div>
@@ -213,7 +213,7 @@
       </div>
       <div class="check-item">
         <div class="check-item-title">Length</div>
-        <p class="check-item-desc">350 to 1100 words scores highest</p>
+        <p class="check-item-desc">350 to 1100 words</p>
       </div>
     </div>
   </div>
@@ -226,7 +226,7 @@
       <h2 id="closing-heading">Start with your resume.</h2>
       <p>Choose your target role, check your resume, and see what to work on next.</p>
       {% if current_user %}
-        <a href="{{ url_for('career_ai.dashboard') }}" class="btn btn-on-ink btn-lg">Open my dashboard</a>
+        <a href="{{ url_for('career_ai.dashboard') }}" class="btn btn-on-ink btn-lg">Open my next step</a>
       {% else %}
         <a href="{{ url_for('auth.register') }}" class="btn btn-on-ink btn-lg">Start my plan</a>
       {% endif %}

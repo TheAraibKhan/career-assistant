@@ -15,8 +15,6 @@ def _make_app(testing=False, csrf=None):
     os.environ['FLASK_ENV'] = 'development'
     os.environ['FLASK_DEBUG'] = '0'
     os.environ['SECRET_KEY'] = 'test-secret-key-for-pytest'
-    os.environ['ADMIN_USERNAME'] = 'admin'
-    os.environ['ADMIN_PASSWORD'] = 'TestAdminPass123!'
     app = create_app()
     app.config['TESTING'] = testing
     if csrf is not None:

@@ -1,6 +1,6 @@
 """User profile, feedback, and GDPR privacy routes."""
 from flask import Blueprint, jsonify, request, session, Response
-from services.user_experience import UserOnboarding, PersonalizationEngine, FeedbackSystem
+from services.user_experience import UserOnboarding, FeedbackSystem
 from services.accessibility import GDPRCompliance, ConsentManager, AccessibilityManager
 from services.auth_service import login_required, get_authenticated_user_id
 
@@ -26,35 +26,6 @@ def update_onboarding_step():
         return jsonify({'success': False, 'error': 'step_id is required'}), 400
     progress = UserOnboarding.update_onboarding_step(user_id, step_id, completed)
     return jsonify({'success': True, 'data': progress})
-
-
-@user_bp.route('/preferences', methods=['GET'])
-@login_required
-def get_preferences():
-    user_id = get_authenticated_user_id()
-    prefs = PersonalizationEngine.get_user_preferences(user_id)
-    return jsonify({'success': True, 'data': prefs})
-
-
-@user_bp.route('/preferences', methods=['POST'])
-@login_required
-def update_preferences():
-    user_id = get_authenticated_user_id()
-    data = request.get_json(silent=True) or {}
-    prefs = PersonalizationEngine.update_user_preferences(user_id, data)
-    UserOnboarding.update_onboarding_step(user_id, 'preferences', True)
-    return jsonify({'success': True, 'data': prefs})
-
-
-@user_bp.route('/recommendations', methods=['GET'])
-@login_required
-def get_recommendations():
-    user_id = get_authenticated_user_id()
-    from services.profile_service import get_user_profile
-    profile = get_user_profile(user_id)
-    prefs = PersonalizationEngine.get_user_preferences(user_id)
-    recs = PersonalizationEngine.generate_personalized_recommendations(user_id, profile['stats'], prefs)
-    return jsonify({'success': True, 'data': recs})
 
 
 @user_bp.route('/feedback', methods=['POST'])

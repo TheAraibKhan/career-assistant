@@ -49,45 +49,6 @@
         <div class="form-hint">A whole number from 1 to 40.</div>
       </div>
 
-      <div class="form-group">
-        <label class="form-label">What stage are you currently in?</label>
-        <div class="checkbox-grid">
-          {% set cur_phase = profile['user'].get('phase', 'college') %}
-          {% for val, lbl in [('pre-college', 'Pre-College / High School'), ('college', 'College / University'), ('post-college', 'Post-College / Working')] %}
-            <label class="check-chip">
-              <input type="radio" name="phase" value="{{ val }}" {% if cur_phase == val %}checked{% endif %}>
-              <span>{{ lbl }}</span>
-            </label>
-          {% endfor %}
-        </div>
-      </div>
-
-      <div class="form-group">
-        <label class="form-label">Career interests</label>
-        {% set cur_interests = profile['profile']['interests'] %}
-        <div class="checkbox-grid">
-          {% for item in ['Tech', 'Data & Analytics', 'Design', 'Product', 'Business', 'Core Engineering'] %}
-            <label class="check-chip">
-              <input type="checkbox" name="interests" value="{{ item }}" {% if item in cur_interests %}checked{% endif %}>
-              <span>{{ item }}</span>
-            </label>
-          {% endfor %}
-        </div>
-      </div>
-
-      <div class="form-group">
-        <label class="form-label">Primary goals</label>
-        {% set cur_goals = profile['profile']['goals'] %}
-        <div class="checkbox-grid">
-          {% for goal in ['Land internship', 'Land full-time role', 'Career switch', 'Build strong portfolio', 'Prepare for placements'] %}
-            <label class="check-chip">
-              <input type="checkbox" name="goals" value="{{ goal }}" {% if goal in cur_goals %}checked{% endif %}>
-              <span>{{ goal }}</span>
-            </label>
-          {% endfor %}
-        </div>
-      </div>
-
       <div id="onboarding-status" style="display:none;margin-bottom:12px;"></div>
       <button type="submit" id="onboarding-submit" class="btn btn-primary">Save profile</button>
     </form>
@@ -108,12 +69,9 @@
     // FormData is sent as-is (the browser sets the multipart type), so the server reads request.form.
     const body = new FormData();
     const pick = (name) => document.querySelector('input[name="' + name + '"]:checked');
-    body.append('phase', (pick('phase') || {}).value || 'college');
     body.append('guide_role', (pick('guide_role') || {}).value || '');
     body.append('hours_per_week', document.getElementById('hours_per_week').value);
     document.querySelectorAll('input[name="guide_skills"]:checked').forEach(el => body.append('guide_skills', el.value));
-    document.querySelectorAll('input[name="interests"]:checked').forEach(el => body.append('interests', el.value));
-    document.querySelectorAll('input[name="goals"]:checked').forEach(el => body.append('goals', el.value));
 
     try {
       const res = await CA.apiJson('/app/start', { method: 'POST', body: body });

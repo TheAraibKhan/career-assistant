@@ -1,79 +1,72 @@
 # Career Assistant
 
-A grounded, full-stack Flask career readiness platform for students and early-career professionals. It combines ATS resume verification, target-role skill-gap diagnostics, structured 16-week career roadmaps, portfolio project tracking, a PDF-exporting Resume Builder, and a DB-grounded Career Advisor.
+A study and job-readiness guide for students. Choose a job, check your resume, see the skills you are missing, and work through a short task plan.
 
-## Core Capabilities
+How it works, step by step, is in [EXPLAIN.md](EXPLAIN.md).
 
-- **Instant ATS & Keyword Checker (`/`)**: Live resume text scoring without sign-up plus an interactive 6-role benchmark explorer.
-- **Unified Workspace (`/app`)**: Single persistent sidebar connecting Dashboard, Insights, Career Roadmap, 16-Week Journey, Portfolio Projects, Resume Lab, Resume Builder, Guidance Hub, and Career Intelligence tools.
-- **Resume Lab & Resume Builder (`/app/resume-lab`, `/app/resume-builder`)**: Upload PDF/DOCX/TXT or paste resume text for real ATS scoring; build single-column ATS resumes with live HTML preview, SQLite draft persistence, XSS-safe rendering, and genuine PDF (`%PDF-1.4`), HTML, and TXT export.
-- **Career Intelligence (`/features/*`)**: Target Role Explorer, Skill Gap Analysis, Resume Health Monitor, Job Match Checker, Confidence Index, Career Timeline Planner, Weekly Check-in, and Decision Support — all persisted in SQLite.
-- **Guidance Hub (`/guidance/*`)**: Student onboarding, skill-gap breakdown, persistent Learning Path, Today/Week/Month Action Plan, and Resume Evolution plan.
-- **Grounded Career Advisor**: Persistent workspace chat drawer backed by `/api/mentor/ask` using the authenticated user's real profile, ATS score, and skill gaps.
-- **Security & Privacy**: Bcrypt password hashing, session fixation prevention, isolated admin console, parameterized SQL, GDPR JSON data export, and full account deletion.
+## Pages
 
-## Quick Start
+| Address | What it is |
+| --- | --- |
+| `/` | Home for guests, with the sign-in and start buttons. |
+| `/auth/register`, `/auth/login` | Create an account and sign in. |
+| `/app` | Your next step, this week's tasks and your progress. |
+| `/app/start` | Choose your job, tick the skills you have, and enter your weekly hours. |
+| `/app/gaps` | The three skills to work on first. Opening it creates your tasks. |
+| `/app/plan` | Your tasks. Tick each one when it is done. |
+| `/app/resume-lab` | Check a resume. Sign-in is needed. |
+| `/app/resume-builder` | Build a single-column resume and download it as PDF, HTML or TXT. |
+| `/auth/profile` | Your Account page: profile, password, data export, account deletion and feedback. |
+| `/privacy`, `/terms` | Privacy policy and terms of service. |
 
-### 1. Create a virtual environment and install dependencies
+Older addresses, such as `/app/roadmap` and `/features/skill-gap`, redirect to the page that replaced them.
+
+## Run it on your computer
+
+The tests were run on Python 3.11.
 
 ```bash
 python3 -m venv .venv
-source .venv/bin/activate
+source .venv/bin/activate        # on Windows: .venv\Scripts\activate
 pip install -r requirements.txt
-```
-
-### 2. Configure environment variables (optional)
-
-```bash
-cp .env.example .env
-```
-
-Set `SECRET_KEY` and `ADMIN_PASSWORD` in `.env` before running in production (`FLASK_ENV=production`).
-
-### 3. Start the application
-
-```bash
-./START.sh
-# or on Windows:
-# START.bat
-# or directly:
 python app.py
 ```
 
-Open [http://127.0.0.1:5000](http://127.0.0.1:5000) in your browser.
+Then open http://127.0.0.1:5000.
 
-## Running Tests
+`START.sh` (macOS and Linux) and `START.bat` (Windows) install the packages, run the tests, and start the app.
+
+## Settings
+
+Set these in a `.env` file in the project folder. The app reads it when it starts. `.env.example` lists them.
+
+- `SECRET_KEY`: required when `FLASK_ENV=production`. Use a long random value. In development, if it is not set, the app makes a new key each time it starts, so everyone is signed out when the server restarts.
+- `FLASK_DEBUG`: off by default. Set it to `1` only on your own computer while you work on the code.
+- `DATABASE_PATH`: the SQLite file. The default is `career_data.db`.
+- `FLASK_HOST`: the address the server listens on. The default is `0.0.0.0`, which accepts connections from other devices on your network.
+- `FLASK_PORT`: the port. The default is `5000`.
+
+## Tests
 
 ```bash
-pytest -v
+pytest -q
 ```
 
-## Project Layout
+## Project layout
 
 ```
-app.py                  # Flask application factory, public routes, error handlers
-config.py               # Environment-driven security, upload, and server config
-database/
-  db.py                 # SQLite connection helper with WAL & foreign keys
-  models.py             # Full schema creation, safe migrations, analytics queries
-routes/
-  auth_routes.py        # Registration, login, logout, profile & settings
-  admin_routes.py       # Isolated admin console & analytics
-  career_ai_routes.py   # Workspace pages (Dashboard, Roadmap, Journey, Projects, Resume Lab, Insights, Advisor)
-  resume_builder_routes.py # Resume Builder drafts, validation & PDF/HTML/TXT exports
-  features_routes.py    # Career intelligence modules
-  guidance_routes.py    # Student guidance hub, learning path, actions, resume evolution
-  user_routes.py        # Preferences, feedback, GDPR export & deletion
-  contact_routes.py     # Contact form with SQLite persistence
-  saas_routes.py        # Usage limits & subscription tiers
-services/               # Domain services (ATS scorer, resume parser, PDF generator, advisor, gap analyzer)
-static/
-  css/app.css           # Unified light/dark editorial design system
-  js/app.js             # Shared client utilities, toasts, theme toggle, advisor drawer
-templates/
-  base.html             # Shared public/auth layout
-  workspace_base.html   # Shared authenticated workspace shell + advisor drawer
-  ...                   # Organized templates across auth/, career_ai/, features/, guidance/, errors/
-tests/
-  test_app.py           # End-to-end route, security, persistence & regression test suite
+app.py                     # App factory, public pages, security headers, error pages
+config.py                  # Settings read from the environment
+routes/                    # Pages and JSON routes (auth, Home and Start, guide, resume builder, account, redirects)
+services/                  # Rules and work: job catalog, guide rules, plan, resume score, profile, accounts
+repositories/              # SQL for the guide tables
+database/                  # SQLite connection and table creation
+templates/                 # Jinja pages
+static/css/app.css         # Design tokens and styles
+static/js/app.js           # Shared client code: menu, theme, forms, toasts
+tests/                     # Automated tests
 ```
+
+## Data
+
+Your data stays in the SQLite file `career_data.db`. Resume files are read and deleted straight away. Profile photos are kept in `uploads/profile_images/`. Both `career_data.db` and the `uploads/` folder are listed in `.gitignore`, so keep them out of Git.

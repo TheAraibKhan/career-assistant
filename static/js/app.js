@@ -188,57 +188,6 @@
   }
 
   /* -------------------------------------------------------------------
-     PHASE 4: How it works sticky sheet crossfade via IntersectionObserver
-     Without JS or below 900px, all three sheets stay stacked & visible.
-     ------------------------------------------------------------------- */
-  function initHowItWorks() {
-    var preview = document.getElementById('how-preview');
-    var steps = document.querySelectorAll('.how-step[data-step-num]');
-    if (!preview || !steps.length || !('IntersectionObserver' in window)) return;
-
-    var observer = null;
-
-    function activateDesktop() {
-      if (desktopQuery.matches) {
-        preview.classList.add('is-enhanced');
-        if (!preview.getAttribute('data-step')) {
-          preview.setAttribute('data-step', '1');
-        }
-        if (!observer) {
-          observer = new IntersectionObserver(
-            function (entries) {
-              entries.forEach(function (entry) {
-                if (entry.isIntersecting) {
-                  var num = entry.target.getAttribute('data-step-num');
-                  if (num === '1' || num === '2' || num === '3') {
-                    preview.setAttribute('data-step', num);
-                  }
-                }
-              });
-            },
-            {
-              rootMargin: '-25% 0px -45% 0px',
-              threshold: 0.1
-            }
-          );
-          steps.forEach(function (step) {
-            observer.observe(step);
-          });
-        }
-      } else {
-        preview.classList.remove('is-enhanced');
-        if (observer) {
-          observer.disconnect();
-          observer = null;
-        }
-      }
-    }
-
-    activateDesktop();
-    window.addEventListener('resize', activateDesktop, { passive: true });
-  }
-
-  /* -------------------------------------------------------------------
      Toast & safe API helpers (used by secondary workspace pages)
      ------------------------------------------------------------------- */
   function esc(str) {
@@ -642,7 +591,6 @@
     initAppMenu();
     initHeroScoreCounter();
     initHeroPointerTilt();
-    initHowItWorks();
     initPaperTray();
     initDashboardHistory();
   });

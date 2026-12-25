@@ -77,7 +77,9 @@ class GDPRCompliance:
             'goals': [],
             'actions': [],
             'learning_path': [],
-            'feedback': []
+            'feedback': [],
+            'guide_profile': None,
+            'guide_tasks': [],
         }
 
         try:
@@ -97,6 +99,7 @@ class GDPRCompliance:
             ('actions', 'SELECT * FROM action_plans WHERE user_id = ?'),
             ('learning_path', 'SELECT * FROM learning_paths WHERE user_id = ?'),
             ('feedback', 'SELECT * FROM user_feedback WHERE user_id = ?'),
+            ('guide_tasks', 'SELECT * FROM guide_tasks WHERE user_id = ?'),
         ]:
             try:
                 user_data[key] = [dict(r) for r in db.execute(sql, (uid,)).fetchall()]
@@ -108,6 +111,7 @@ class GDPRCompliance:
             ('student_profile', 'SELECT * FROM student_profiles WHERE user_id = ?'),
             ('resume_health', 'SELECT * FROM resume_health WHERE user_id = ?'),
             ('preferences', 'SELECT * FROM user_preferences WHERE user_id = ?'),
+            ('guide_profile', 'SELECT * FROM guide_profiles WHERE user_id = ?'),
         ]:
             try:
                 row = db.execute(sql, (uid,)).fetchone()

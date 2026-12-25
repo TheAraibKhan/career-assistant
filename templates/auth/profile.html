@@ -2,16 +2,16 @@
 {% set area = 'account' %}
 {% from 'partials/icons.html' import icon %}
 
-{% block title %}Account & Settings — Career Assistant{% endblock %}
+{% block title %}Account — Career Assistant{% endblock %}
 
 {% block content %}
 <div class="page-header">
   <div>
-    <h1>Account &amp; Settings</h1>
-    <p>Update your profile, manage your preferences, or export or delete your personal data.</p>
+    <h1>Account</h1>
+    <p>Update your name and profile, change your password, export your data, or delete your account.</p>
   </div>
   <div class="page-actions">
-    <a href="{{ url_for('career_ai.dashboard') }}" class="btn btn-secondary btn-sm">Back to Dashboard</a>
+    <a href="{{ url_for('career_ai.dashboard') }}" class="btn btn-secondary btn-sm">Open my next step</a>
   </div>
 </div>
 
@@ -38,7 +38,7 @@
         <div class="form-row">
           <div class="form-group">
             <label class="form-label" for="career_interest">Primary career focus</label>
-            <input type="text" id="career_interest" name="career_interest" class="form-input" value="{{ user.career_interest or '' }}" placeholder="e.g. Backend Engineer, Data Analyst">
+            <input type="text" id="career_interest" name="career_interest" class="form-input" value="{{ user.career_interest or '' }}" placeholder="e.g. Backend Developer, Data Analyst">
           </div>
           <div class="form-group">
             <label class="form-label" for="experience_level">Experience level</label>
@@ -58,42 +58,6 @@
           <input type="file" id="profile_image" name="profile_image" class="form-input" accept=".png,.jpg,.jpeg,.webp">
         </div>
         <button type="submit" class="btn btn-primary">Save profile changes</button>
-      </form>
-    </div>
-
-    <!-- Workspace Preferences -->
-    <div class="card" id="preferences">
-      <div class="card-header">
-        <h2 class="card-title">Workspace Preferences</h2>
-      </div>
-      <form method="POST" action="{{ url_for('auth.profile') }}">
-        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-        <input type="hidden" name="action" value="update_preferences">
-        <div class="form-row">
-          <div class="form-group">
-            <label class="form-label" for="learning_pace">Learning pace</label>
-            <select id="learning_pace" name="learning_pace" class="form-select">
-              {% for val, lbl in [('steady', 'Steady (1–2 hrs/day)'), ('balanced', 'Balanced (1 hr/day)'), ('intensive', 'Intensive (3+ hrs/day)')] %}
-                <option value="{{ val }}" {% if preferences.learning_pace == val %}selected{% endif %}>{{ lbl }}</option>
-              {% endfor %}
-            </select>
-          </div>
-          <div class="form-group">
-            <label class="form-label" for="notification_frequency">Check-in reminder cadence</label>
-            <select id="notification_frequency" name="notification_frequency" class="form-select">
-              {% for val, lbl in [('daily', 'Daily'), ('weekly', 'Weekly'), ('none', 'None')] %}
-                <option value="{{ val }}" {% if preferences.notification_frequency == val %}selected{% endif %}>{{ lbl }}</option>
-              {% endfor %}
-            </select>
-          </div>
-        </div>
-        <div class="form-group">
-          <label class="check-chip" style="max-width:260px;">
-            <input type="checkbox" name="show_tips" value="1" {% if preferences.show_tips %}checked{% endif %}>
-            <span>Show next-step guidance prompts</span>
-          </label>
-        </div>
-        <button type="submit" class="btn btn-secondary btn-sm">Save preferences</button>
       </form>
     </div>
 

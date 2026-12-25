@@ -281,6 +281,8 @@ class ResumeBuilder:
             'valid': len(issues['errors']) == 0,
             **issues,
             'completeness': completeness,
+            'sections_completed': sections_completed,
+            'sections_total': total_possible,
             'next_steps': [
                 s for group in [issues['errors'], issues['warnings'], issues['suggestions']]
                 for s in group

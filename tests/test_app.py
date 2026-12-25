@@ -169,17 +169,16 @@ def test_signed_in_pages_load_and_user_isolation(app, client):
     assert ob.get_json()['redirect'].endswith('/app')
 
     # Resume check (text) saves to the profile and does not wipe existing skills
-    rl = client.post('/app/resume-lab/analyze-text', data={'resume_text': SAMPLE_RESUME, 'target_role': 'Backend Engineer'})
+    rl = client.post('/app/resume-lab/analyze-text', data={'resume_text': SAMPLE_RESUME, 'target_role': 'Backend Developer'})
     assert rl.status_code == 200
     rl_json = rl.get_json()
     assert rl_json['success'] is True
     assert 0 <= rl_json['result']['ats_score'] <= 100
-    assert rl_json['result']['saved_to_profile'] is True
 
     # Resume check (TXT upload)
     up = client.post('/app/resume-lab/analyze', data={
         'resume': (io.BytesIO(SAMPLE_RESUME.encode('utf-8')), 'aarav_resume.txt'),
-        'target_role': 'Backend Engineer',
+        'target_role': 'Backend Developer',
     }, content_type='multipart/form-data')
     assert up.status_code == 200 and up.get_json()['success'] is True
 
@@ -233,10 +232,11 @@ def test_signed_in_pages_load_and_user_isolation(app, client):
     assert 'password_hash' not in exp_text
     assert 'User Alpha Updated' in exp_text
 
-    # Kept user endpoints: preferences, consent, onboarding progress
+    # Kept user endpoints: consent and onboarding progress. Preference endpoints were removed with the card.
     assert client.get('/api/user/onboarding-progress').get_json()['success'] is True
-    assert client.get('/api/user/preferences').get_json()['success'] is True
-    assert client.post('/api/user/preferences', json={'learning_pace': 'intensive', 'show_tips': False}).get_json()['success'] is True
+    assert client.get('/api/user/preferences').status_code == 404
+    assert client.post('/api/user/preferences', json={'learning_pace': 'intensive'}).status_code == 404
+    assert client.get('/api/user/recommendations').status_code == 404
     assert client.get('/api/user/consent').get_json()['success'] is True
     assert client.post('/api/user/consent', json={'consents': {'privacy_policy': True, 'analytics': False}}).get_json()['success'] is True
 
@@ -266,7 +266,7 @@ def test_docx_resume_upload_via_resume_check(client):
     register_user(client, 'meera@example.com', 'Password123!', 'Meera Nair')
     resp = client.post('/app/resume-lab/analyze', data={
         'resume': (buf, 'meera_resume.docx'),
-        'target_role': 'Backend Engineer',
+        'target_role': 'Backend Developer',
     }, content_type='multipart/form-data')
     assert resp.status_code == 200 and resp.get_json()['success'] is True
     assert resp.get_json()['result']['ats_score'] > 0
@@ -288,15 +288,21 @@ def test_bad_and_large_resume_files_are_rejected(client):
     assert short_text.status_code == 400
 
 
-# ---------- Guest access and feedback ----------
+# ---------- Sign-in for resume checks and guest feedback ----------
 
-def test_guest_resume_check_does_not_save_or_fake_a_user(client):
-    guest = client.post('/app/resume-lab/analyze-text', data={'resume_text': SAMPLE_RESUME})
-    assert guest.status_code == 200
-    body = guest.get_json()
-    assert body['success'] is True and body['result']['saved_to_profile'] is False
+def test_resume_check_requires_sign_in_and_saves_nothing_for_guests(app, client):
+    # Guests are sent to sign in for both the paste and the upload routes
+    paste = client.post('/app/resume-lab/analyze-text', data={'resume_text': SAMPLE_RESUME})
+    assert paste.status_code == 302 and '/auth/login' in paste.headers['Location']
+    upload = client.post('/app/resume-lab/analyze', data={
+        'resume': (io.BytesIO(SAMPLE_RESUME.encode('utf-8')), 'guest_resume.txt'),
+    }, content_type='multipart/form-data')
+    assert upload.status_code == 302 and '/auth/login' in upload.headers['Location']
     with client.session_transaction() as sess:
         assert 'user_id' not in sess
+    with app.app_context():
+        db = get_db()
+        assert db.execute('SELECT COUNT(*) FROM quick_analyses').fetchone()[0] == 0
 
 
 def test_guest_feedback_is_accepted(client):

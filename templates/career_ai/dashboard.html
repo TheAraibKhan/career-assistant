@@ -45,7 +45,7 @@
 
 <section class="guide-block" aria-labelledby="progress-heading">
   <h2 id="progress-heading">Progress</h2>
-  <p>{{ snap.done_count }} of {{ snap.total_count }} tasks done.</p>
+  {% if snap.total_count %}<p>{{ snap.done_count }} of {{ snap.total_count }} tasks done.</p>{% endif %}
   <div class="progress-track" role="progressbar" aria-label="Tasks done"
        aria-valuemin="0" aria-valuemax="{{ snap.total_count or 1 }}" aria-valuenow="{{ snap.done_count }}">
     <div class="progress-fill" style="width: {{ (snap.done_count * 100 // snap.total_count) if snap.total_count else 0 }}%;"></div>

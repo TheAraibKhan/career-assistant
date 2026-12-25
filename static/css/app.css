@@ -1050,31 +1050,6 @@ main#content {
   color: var(--muted);
 }
 
-/* Sticky crossfaded sheet when JS enhances >=900px */
-@media (min-width: 900px) {
-  .how-preview.is-enhanced {
-    position: sticky;
-    top: 96px;
-    display: grid;
-    grid-template-columns: 1fr;
-  }
-  .how-preview.is-enhanced .how-sheet {
-    grid-area: 1 / 1;
-    opacity: 0;
-    pointer-events: none;
-    transform: translateY(8px);
-    align-self: start;
-  }
-  .how-preview.is-enhanced[data-step="1"] .how-sheet[data-sheet="1"],
-  .how-preview.is-enhanced[data-step="2"] .how-sheet[data-sheet="2"],
-  .how-preview.is-enhanced[data-step="3"] .how-sheet[data-sheet="3"] {
-    opacity: 1;
-    pointer-events: auto;
-    transform: translateY(0);
-    z-index: 1;
-  }
-}
-
 /* Mini editorial elements inside How it works sheets */
 .mini-tray {
   border: 1px dashed var(--rule-strong);
@@ -2845,18 +2820,6 @@ table.editorial-table tr:last-child td {
     to { opacity: 1; }
   }
 
-  /* Calm entrance for auth & report sheets (<= 0.5s) */
-  @keyframes riseIn {
-    from {
-      opacity: 0;
-      transform: translateY(12px);
-    }
-    to {
-      opacity: 1;
-      transform: translateY(0);
-    }
-  }
-
   .desk .paper.front {
     animation: sheetSettleFront 500ms var(--ease-editorial) 0ms 1 both;
   }
@@ -2888,16 +2851,7 @@ table.editorial-table tr:last-child td {
     animation: fadeNote 400ms var(--ease-editorial) 2400ms 1 both;
   }
 
-  .auth-sheet {
-    animation: riseIn 450ms var(--ease-editorial) 0ms 1 both;
-  }
-  .report-sheet {
-    animation: riseIn 400ms var(--ease-editorial) 0ms 1 both;
-  }
 
-  .how-preview.is-enhanced .how-sheet {
-    transition: opacity 400ms var(--ease-editorial), transform 400ms var(--ease-editorial);
-  }
 
   @media (max-width: 899px) {
     .desk .paper.front {
