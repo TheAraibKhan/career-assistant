@@ -292,6 +292,16 @@
     });
   }
 
+  /* Sign out clears the saved resume check history, so a shared computer keeps nothing. */
+  function initSignOutCleanup() {
+    var forms = document.querySelectorAll('.header-signout-form');
+    forms.forEach(function (form) {
+      form.addEventListener('submit', function () {
+        clearLocalUserCache();
+      });
+    });
+  }
+
   window.CA = {
     esc: esc,
     toast: toast,
@@ -587,6 +597,7 @@
   /* Boot on DOMContentLoaded */
   document.addEventListener('DOMContentLoaded', function () {
     initCsrfForms();
+    initSignOutCleanup();
     initThemeToggle();
     initAppMenu();
     initHeroScoreCounter();
