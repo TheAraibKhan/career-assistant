@@ -1,0 +1,44 @@
+{% extends 'workspace_base.html' %}
+{% set area = 'resume' %}
+
+{% block title %}Job match — Career Assistant{% endblock %}
+
+{% block content %}
+<div class="page-body">
+<div>
+  <h1>Job match</h1>
+  <p class="page-sub">See which skills in a job advert your latest resume names. The advert is not saved.</p>
+</div>
+
+{% if not has_resume %}
+  <section class="panel">
+    <p>Check your resume first, then come back with a job advert.</p>
+    <a class="btn btn-primary" href="{{ url_for('career_ai.resume_lab') }}">Check my resume</a>
+  </section>
+{% else %}
+  <form class="panel form-stack" method="POST">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <label class="form-label" for="job-text">Job advert text</label>
+    <textarea class="form-textarea" id="job-text" name="job_text" rows="8">{{ job_text }}</textarea>
+    {% if error %}<div class="flash-alert" role="alert">{{ error }}</div>{% endif %}
+    <div><button type="submit" class="btn btn-primary">Compare with my resume</button></div>
+  </form>
+
+  {% if result %}
+    <section class="panel rise" aria-labelledby="result-heading">
+      {% if result.wanted %}
+        <h2 id="result-heading">Your resume names {{ result.matched|length }} of {{ result.wanted|length }} skills found in the advert</h2>
+        {% for label, skills in [('Named in your resume', result.matched), ('Not named in your resume', result.missing)] %}
+          <h3>{{ label }}</h3>
+          {% if skills %}<ul class="chips">{% for s in skills %}<li class="chip pop">{{ s }}</li>{% endfor %}</ul>
+          {% else %}<p>None.</p>{% endif %}
+        {% endfor %}
+        <p class="page-sub">Only add a skill to your resume if you can use it. This compares words from a fixed list.</p>
+      {% else %}
+        <h2 id="result-heading">No listed skills were found in this advert</h2>
+      {% endif %}
+    </section>
+  {% endif %}
+{% endif %}
+</div>
+{% endblock %}

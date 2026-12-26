@@ -257,7 +257,7 @@ def test_tick_is_private_to_each_user(client, app):
     _add_resume(app, uid_a)
     _save_start(client, role='backend-developer')
     client.get('/app/gaps')
-    client.get('/auth/logout')
+    client.post('/auth/logout')
     register_user(client, 'other@example.com', 'Password123!', 'Other Student')
     uid_b = _uid(app, 'other@example.com')
     assert uid_b != uid_a
@@ -341,7 +341,7 @@ def test_dashboard_order_is_stage_next_week_progress(client, app):
     client.get('/app/gaps')
     html = client.get('/app').get_data(as_text=True)
     stage = html.index('class="stage-bar"')
-    nxt = html.index('class="guide-card guide-next"')
+    nxt = html.index('class="next-banner"')
     week = html.index('id="week-heading"')
     progress = html.index('id="progress-heading"')
     assert stage < nxt < week < progress

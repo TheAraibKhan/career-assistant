@@ -9,20 +9,11 @@
   <link rel="icon" type="image/svg+xml" href="{{ url_for('favicon') }}">
   <link rel="preload" href="{{ url_for('static', filename='fonts/fraunces-latin-wght-normal.woff2') }}" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="{{ url_for('static', filename='fonts/inter-latin-400-normal.woff2') }}" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}">
-  <script>
-    (function () {
-      try {
-        var saved = localStorage.getItem('ca_theme');
-        if (saved === 'dark' || saved === 'light') {
-          document.documentElement.setAttribute('data-theme', saved);
-        }
-      } catch (e) {}
-    })();
-  </script>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css', v='20261226g') }}">
+  <script src="{{ url_for('static', filename='js/theme-init.js', v='20261226g') }}"></script>
   {% block head %}{% endblock %}
 </head>
-<body>
+<body class="{% if current_user %}signed-in{% endif %}{% block body_class %}{% endblock %}">
   <a class="skip-link" href="#content">Skip to content</a>
 
   {% if current_user %}
@@ -30,7 +21,10 @@
   {% else %}
   <header class="site-header">
     <div class="container site-header-inner">
-      <a class="site-brand" href="{{ url_for('home') }}">Career Assistant</a>
+      <a class="site-brand" href="{{ url_for('home') }}">
+        <span class="brand-mark" aria-hidden="true"></span>
+        <span>Career Assistant</span>
+      </a>
 
       <nav class="site-nav" aria-label="Main navigation">
         <a href="{{ url_for('auth.login') }}" class="site-nav-link{% if current_path == '/auth/login' %} active{% endif %}"{% if current_path == '/auth/login' %} aria-current="page"{% endif %}>Sign in</a>
@@ -40,7 +34,7 @@
         <button type="button" class="icon-btn" data-theme-toggle aria-label="Toggle color theme" aria-pressed="false" title="Toggle color theme">
           <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
         </button>
-        <a href="{{ url_for('auth.register') }}" class="btn btn-primary btn-sm">Start my plan</a>
+        <a href="{{ url_for('auth.register') }}" class="btn btn-primary btn-sm">Check my resume</a>
       </div>
     </div>
   </header>
@@ -59,7 +53,8 @@
   </footer>
 
   <div id="toast-stack" class="toast-stack" aria-live="polite"></div>
-  <script src="{{ url_for('static', filename='js/app.js') }}" defer></script>
+  <script src="{{ url_for('static', filename='js/app.js', v='20261226g') }}" defer></script>
+  <script src="{{ url_for('static', filename='js/motion.js') }}" defer></script>
   {% block scripts %}{% endblock %}
 </body>
 </html>

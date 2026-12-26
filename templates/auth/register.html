@@ -1,96 +1,166 @@
 {% extends 'base.html' %}
 
 {% block title %}Create an account — Career Assistant{% endblock %}
+{% block body_class %} folio-canvas{% endblock %}
 
 {% block content %}
-<section class="auth-section" aria-labelledby="auth-heading">
-  <div class="container">
-    <div class="auth-desk">
-      <div class="auth-stack">
-        <div class="auth-sheet-back" aria-hidden="true"></div>
-        <div class="auth-sheet">
-          <div class="auth-sheet-head">
-            <h1 id="auth-heading">Create an account</h1>
-            <p>Save your resume checks and see how your score changes.</p>
+<section class="folio-stage" aria-labelledby="auth-heading">
+  <div class="desk-frame">
+    <span class="crop tl" aria-hidden="true"></span>
+    <span class="crop tr" aria-hidden="true"></span>
+    <span class="crop bl" aria-hidden="true"></span>
+    <span class="crop br" aria-hidden="true"></span>
+
+    <div class="folio-desk" data-folio-desk>
+      <div class="folio-stack" data-folio-stack>
+        <div class="folder-back" data-folio-back aria-hidden="true">
+          <span class="folder-tab">New user</span>
+        </div>
+        <div class="sheet-mid" data-folio-mid aria-hidden="true"></div>
+
+        <svg class="paperclip" width="26" height="54" fill="none" viewBox="0 0 28 58" aria-hidden="true">
+          <path d="M9 18 V44 A6 6 0 0 0 21 44 V11 A8 8 0 0 0 5 11 V39 A4 4 0 0 0 13 39 V17"/>
+        </svg>
+
+        <div class="folio-front">
+          <div class="folio-bar">
+            <span class="folio-bar-label">Student account</span>
+            <nav class="seg-switch" aria-label="Account mode" data-mode="signup">
+              <span class="seg-pill" aria-hidden="true"></span>
+              <a class="seg-btn is-active" href="{{ url_for('auth.register') }}" aria-current="page">Sign up</a>
+              <a class="seg-btn" href="{{ url_for('auth.login') }}">Sign in</a>
+            </nav>
           </div>
 
-          {% with messages = get_flashed_messages(with_categories=true) %}
-            {% if messages %}
-              {% for category, msg in messages %}
-                <div class="flash-alert{% if category == 'success' %} flash-alert-success{% endif %}" role="alert">{{ msg }}</div>
-              {% endfor %}
+          <div class="folio-inner">
+            <div class="folio-head">
+              <div class="folio-head-row">
+                <h1 id="auth-heading">Create an account</h1>
+                <span class="hand-badge">
+                  <span class="hand-text">new user</span>
+                  <svg class="hand-svg" width="82" height="8" fill="none" viewBox="0 0 84 8" aria-hidden="true"><path d="M2 6 Q 42 1, 82 5"/></svg>
+                </span>
+              </div>
+              <p class="folio-sub">Save your resume checks and track how your score climbs.</p>
+            </div>
+
+            {% with messages = get_flashed_messages(with_categories=true) %}
+              {% if messages %}
+                {% for category, msg in messages %}
+                  <div class="flash-alert{% if category == 'success' %} flash-alert-success{% endif %}" role="alert">{{ msg }}</div>
+                {% endfor %}
+              {% endif %}
+            {% endwith %}
+
+            {% if error %}
+              <div class="flash-alert" role="alert">{{ error }}</div>
             {% endif %}
-          {% endwith %}
 
-          {% if error %}
-            <div class="flash-alert" role="alert">{{ error }}</div>
-          {% endif %}
+            <form method="POST" action="{{ url_for('auth.register') }}" class="folio-form">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
 
-      <form method="POST" action="{{ url_for('auth.register') }}" class="form-stack">
-        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-        <div class="form-group">
-              <label class="form-label" for="full_name">Full name</label>
-              <input
-                type="text"
-                id="full_name"
-                name="full_name"
-                class="form-input"
-                required
-                minlength="2"
-                maxlength="100"
-                autocomplete="name"
-                value="{{ form_data.full_name if form_data else '' }}"
-                placeholder="Asha Rao"
-              >
+              <div class="folio-field">
+                <div class="folio-field-top">
+                  <label class="folio-label" for="full_name">Full name</label>
+                  <span class="field-note" id="note-name">looks good</span>
+                </div>
+                <div class="folio-input-shell">
+                  <input
+                    type="text"
+                    id="full_name"
+                    name="full_name"
+                    class="folio-input"
+                    required
+                    minlength="2"
+                    maxlength="100"
+                    autocomplete="name"
+                    value="{{ form_data.full_name if form_data else '' }}"
+                    placeholder="Asha Rao"
+                    data-validate-name="note-name"
+                  >
+                  <svg class="field-check" width="18" height="18" fill="none" viewBox="0 0 20 20" aria-hidden="true"><path d="M4 10.5 L8.2 14.5 L16 6"/></svg>
+                </div>
+              </div>
+
+              <div class="folio-field">
+                <div class="folio-field-top">
+                  <label class="folio-label" for="email">Email address</label>
+                  <span class="field-note" id="note-email">valid email</span>
+                </div>
+                <div class="folio-input-shell">
+                  <input
+                    type="email"
+                    id="email"
+                    name="email"
+                    class="folio-input"
+                    required
+                    autocomplete="email"
+                    value="{{ form_data.email if form_data else '' }}"
+                    placeholder="you@example.com"
+                    data-validate-email="note-email"
+                  >
+                  <svg class="field-check" width="18" height="18" fill="none" viewBox="0 0 20 20" aria-hidden="true"><path d="M4 10.5 L8.2 14.5 L16 6"/></svg>
+                </div>
+              </div>
+
+              <div class="folio-field">
+                <div class="folio-field-top">
+                  <label class="folio-label" for="password">Password</label>
+                  <span class="field-note" id="note-pw">strong</span>
+                </div>
+                <div class="folio-input-shell">
+                  <input
+                    type="password"
+                    id="password"
+                    name="password"
+                    class="folio-input"
+                    required
+                    minlength="8"
+                    autocomplete="new-password"
+                    placeholder="At least 8 characters"
+                    data-strength-note="note-pw"
+                  >
+                  <button type="button" class="pw-btn" data-pw-toggle="password" aria-label="Show password">
+                    <svg width="18" height="18" fill="none" viewBox="0 0 24 24" aria-hidden="true"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7-11-7-11-7z"/><circle cx="12" cy="12" r="3"/></svg>
+                  </button>
+                </div>
+                <div class="pw-meter" data-pw-meter aria-hidden="true">
+                  <span></span><span></span><span></span><span></span>
+                </div>
+              </div>
+
+              <div class="folio-field">
+                <div class="folio-field-top">
+                  <label class="folio-label" for="confirm_password">Confirm password</label>
+                  <span class="field-note" id="note-confirm">matches</span>
+                </div>
+                <div class="folio-input-shell">
+                  <input
+                    type="password"
+                    id="confirm_password"
+                    name="confirm_password"
+                    class="folio-input"
+                    required
+                    minlength="8"
+                    autocomplete="new-password"
+                    placeholder="Re-enter your password"
+                    data-confirm-for="password"
+                    data-confirm-note="note-confirm"
+                  >
+                  <svg class="field-check" width="18" height="18" fill="none" viewBox="0 0 20 20" aria-hidden="true"><path d="M4 10.5 L8.2 14.5 L16 6"/></svg>
+                </div>
+              </div>
+
+              <button type="submit" class="folio-submit">
+                <span>Create account</span>
+                <svg width="17" height="17" fill="none" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+              </button>
+            </form>
+
+            <div class="folio-foot">
+              <span>Already have an account?</span>
+              <a href="{{ url_for('auth.login') }}">Sign in</a>
             </div>
-
-            <div class="form-group">
-              <label class="form-label" for="email">Email address</label>
-              <input
-                type="email"
-                id="email"
-                name="email"
-                class="form-input"
-                required
-                autocomplete="email"
-                value="{{ form_data.email if form_data else '' }}"
-                placeholder="you@example.com"
-              >
-            </div>
-
-            <div class="form-group">
-              <label class="form-label" for="password">Password</label>
-              <input
-                type="password"
-                id="password"
-                name="password"
-                class="form-input"
-                required
-                minlength="8"
-                autocomplete="new-password"
-                placeholder="At least 8 characters"
-              >
-            </div>
-
-            <div class="form-group">
-              <label class="form-label" for="confirm_password">Confirm password</label>
-              <input
-                type="password"
-                id="confirm_password"
-                name="confirm_password"
-                class="form-input"
-                required
-                minlength="8"
-                autocomplete="new-password"
-                placeholder="Re-enter your password"
-              >
-            </div>
-
-            <button type="submit" class="btn btn-primary btn-block">Create account</button>
-          </form>
-
-          <div class="auth-footer-note">
-            Already have an account? <a href="{{ url_for('auth.login') }}">Sign in</a>
           </div>
         </div>
       </div>

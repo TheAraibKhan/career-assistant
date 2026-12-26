@@ -3,13 +3,15 @@ import os
 from datetime import timedelta
 from flask import Flask, render_template, request, jsonify, send_from_directory, g
 from flask_wtf.csrf import CSRFError, CSRFProtect
+from werkzeug.middleware.proxy_fix import ProxyFix
 
 import config
-from database.db import init_db, close_db
+from database.db import init_db, close_db, get_db
 from database.models import create_table
 from services.auth_service import (
     get_authenticated_user_id, get_user_by_id, get_safe_user_dict
 )
+from services import catalog
 
 
 def create_app():
@@ -24,6 +26,9 @@ def create_app():
     app.config['SESSION_COOKIE_SAMESITE'] = 'Lax'
     app.config['SESSION_COOKIE_SECURE'] = config.SESSION_COOKIE_SECURE
     app.config['PERMANENT_SESSION_LIFETIME'] = timedelta(days=7)
+
+    if config.TRUST_PROXY:
+        app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1, x_prefix=1)
 
     # Ensure upload directories exist
     os.makedirs(app.config['UPLOAD_FOLDER'], exist_ok=True)
@@ -102,7 +107,6 @@ def create_app():
 
     @app.after_request
     def set_response_headers(response):
-        # Cache static assets cleanly; keep dynamic/API responses uncached
         if request.path.startswith('/static/'):
             response.headers['Cache-Control'] = 'public, max-age=86400'
         else:
@@ -110,14 +114,30 @@ def create_app():
             response.headers.setdefault('X-Content-Type-Options', 'nosniff')
             response.headers.setdefault('X-Frame-Options', 'SAMEORIGIN')
             response.headers.setdefault('Referrer-Policy', 'strict-origin-when-cross-origin')
+            response.headers.setdefault(
+                'Content-Security-Policy',
+                "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; "
+                "img-src 'self' data: blob:; font-src 'self'; object-src 'none'; "
+                "base-uri 'self'; form-action 'self'; frame-ancestors 'self'"
+            )
+            if config.IS_PRODUCTION:
+                response.headers.setdefault('Strict-Transport-Security', 'max-age=31536000; includeSubDomains')
         return response
 
     # ------------------------------------------------------------------
-    # Public marketing & utility pages
+    # Public marketing, health & utility pages
     # ------------------------------------------------------------------
     @app.route('/')
     def home():
-        return render_template('landing.html')
+        return render_template('landing.html', roles=catalog.ROLES)
+
+    @app.route('/health')
+    def health():
+        try:
+            get_db().execute('SELECT 1').fetchone()
+            return jsonify({'status': 'ok', 'database': 'ok'}), 200
+        except Exception:
+            return jsonify({'status': 'error', 'database': 'unavailable'}), 503
 
     @app.route('/privacy')
     def privacy():

@@ -4,14 +4,16 @@
 {% block title %}Your skill gaps — Career Assistant{% endblock %}
 
 {% block content %}
+<div class="page-body">
 <div class="page-header">
   <div>
     <h1>Your skill gaps</h1>
+    {% if snap.role_name %}<p class="page-sub">Prioritised for {{ snap.role_name }}</p>{% endif %}
   </div>
 </div>
 
 {% if not snap.has_profile %}
-  <section class="guide-card">
+  <section class="panel rise">
     <p class="guide-next-title">Choose the job you are aiming for.</p>
     <a class="btn btn-primary" href="{{ url_for('career_ai.onboarding') }}">Choose a role</a>
   </section>
@@ -19,25 +21,34 @@
   <p class="guide-note">A skill named in your resume is a mention, not proof that you can use it.</p>
 
   {% if snap.gaps %}
-    <section class="guide-card">
+    <section class="panel rise">
       <p class="guide-next-title">
         {% if snap.gaps|length >= 3 %}These are the three skills to work on first.{% else %}These are the skills to work on first.{% endif %}
       </p>
-      <ol class="guide-gap-list">
+      <ol class="gap-card-grid">
         {% for gap in snap.gaps %}
-          <li>
-            <span class="guide-task-title">{{ gap.skill }}</span>
-            <span class="guide-task-meta">Build idea: {{ gap.build_idea }}</span>
+          <li class="gap-card">
+            <span class="gap-card-num tabular">0{{ loop.index }}</span>
+            <h2 class="gap-card-title">{{ gap.skill }}</h2>
+            <p class="gap-card-idea"><strong>Build idea:</strong> {{ gap.build_idea }}</p>
+            {% if gap.resource %}
+              <a class="guide-resource-link" href="{{ gap.resource.url }}" target="_blank" rel="noopener noreferrer">
+                Start learning: {{ gap.resource.title }}
+              </a>
+            {% endif %}
           </li>
         {% endfor %}
       </ol>
-      <a class="btn btn-primary" href="{{ url_for('guide.plan') }}">Open my plan</a>
+      <div class="gap-actions">
+        <a class="btn btn-primary" href="{{ url_for('guide.plan') }}">Open my plan</a>
+      </div>
     </section>
   {% else %}
-    <section class="guide-card">
+    <section class="panel rise">
       <p class="guide-next-title">You have every skill for {{ snap.role_name }}.</p>
       <a class="btn btn-secondary" href="{{ url_for('career_ai.resume_lab') }}">Check my resume</a>
     </section>
   {% endif %}
 {% endif %}
+</div>
 {% endblock %}

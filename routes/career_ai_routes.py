@@ -1,24 +1,46 @@
 """Home, Start (profile setup), and Resume check routes."""
 import json
 import os
+import re
 import secrets
 from flask import Blueprint, render_template, request, url_for, jsonify, current_app
 from werkzeug.utils import secure_filename
 
 from database.db import get_db
-from services.auth_service import login_required, get_authenticated_user_id
+from services.auth_service import (
+    login_required, get_authenticated_user_id,
+    is_login_rate_limited, record_failed_login,
+)
 from services.profile_service import get_user_profile, update_user_profile
 from services.ats_scorer import score_ats
 from services.resume_parser_saas import parse_resume_text
 from services.resume_analysis_enhanced import ResumeTextExtractor, parse_resume
 from services.analysis_pipeline import run_full_pipeline
 from services.user_experience import UserOnboarding
-from services import plan_service, catalog
+from services import plan_service, catalog, guide_rules
 
 career_ai_bp = Blueprint('career_ai', __name__)
 
-ALLOWED_RESUME_EXTS = {'pdf', 'docx', 'txt'}  # the same three types the page names
+ALLOWED_RESUME_EXTS = {'pdf', 'docx', 'txt'}
 MAX_RESUME_BYTES = 8 * 1024 * 1024  # 8 MB
+
+_JD_STOPWORDS = {
+    'about', 'above', 'across', 'after', 'again', 'against', 'all', 'also', 'and', 'any',
+    'are', 'based', 'been', 'being', 'both', 'build', 'building', 'but', 'can', 'candidate',
+    'collaborate', 'company', 'create', 'current', 'degree', 'design', 'develop', 'developing',
+    'different', 'each', 'engineer', 'engineering', 'entry', 'environment', 'equal', 'every',
+    'excellent', 'experience', 'familiarity', 'fast', 'for', 'from', 'full', 'good', 'great',
+    'have', 'help', 'high', 'ideal', 'including', 'intern', 'internship', 'into', 'job', 'join',
+    'junior', 'knowledge', 'large', 'learn', 'learning', 'level', 'looking', 'make', 'more',
+    'must', 'new', 'not', 'opportunity', 'other', 'our', 'part', 'people', 'plus', 'position',
+    'preferred', 'problem', 'product', 'projects', 'qualifications', 'quality', 'related',
+    'required', 'requirements', 'responsibilities', 'role', 'scale', 'seeking', 'skills',
+    'software', 'solutions', 'some', 'strong', 'student', 'support', 'systems', 'team',
+    'teams', 'technical', 'technologies', 'technology', 'that', 'the', 'their', 'them', 'they',
+    'this', 'through', 'time', 'tools', 'understanding', 'using', 'very', 'want', 'well',
+    'what', 'when', 'where', 'which', 'while', 'who', 'will', 'with', 'within', 'without',
+    'work', 'working', 'world', 'write', 'writing', 'year', 'years', 'you', 'your',
+}
 
 
 def _safe_json(val, default):
@@ -30,13 +52,84 @@ def _safe_json(val, default):
         return default
 
 
-def _handle_resume_upload_request():
-    """Score an uploaded or pasted resume and save the result to the signed-in user.
+def _validate_resume_magic_bytes(ext, raw_bytes):
+    """Verify uploaded file content matches declared extension."""
+    if not raw_bytes:
+        return False
+    if ext == 'pdf':
+        return raw_bytes.lstrip()[:5] == b'%PDF-'
+    if ext == 'docx':
+        return raw_bytes[:4] in (b'PK\x03\x04', b'PK\x05\x06', b'PK\x07\x08')
+    if ext == 'txt':
+        if b'\x00' in raw_bytes[:4096]:
+            return False
+        try:
+            raw_bytes[:8192].decode('utf-8')
+        except UnicodeDecodeError:
+            try:
+                raw_bytes[:8192].decode('latin-1')
+            except Exception:
+                return False
+        return True
+    return False
 
-    Both resume-check routes use @login_required, so user_id is always set here.
-    """
+
+def _match_job_description(resume_text, jd_text):
+    """Extract notable terms from a pasted job description and check coverage in the resume."""
+    if not jd_text or len(jd_text.strip()) < 30:
+        return None
+    # Extract technical tokens (including C++, C#, Node.js, CI/CD, REST) and meaningful words
+    raw_tokens = re.findall(r'[A-Za-z][A-Za-z0-9+#./-]{1,24}', jd_text)
+    freq = {}
+    display = {}
+    for tok in raw_tokens:
+        clean = tok.strip('.-/')
+        low = clean.lower()
+        if len(low) < 2 or low in _JD_STOPWORDS or low.isdigit():
+            continue
+        if len(low) < 3 and low not in {'go', 'r', 'c#', 'js', 'ts', 'ui', 'ux', 'qa', 'ml', 'ai', 'ci', 'cd', 'bi'}:
+            continue
+        freq[low] = freq.get(low, 0) + 1
+        display.setdefault(low, clean)
+
+    # Prioritize terms that appear in catalog aliases or repeatedly in JD
+    known_aliases = {a.lower() for s in catalog.all_skills() for a in catalog.skill_aliases(s)}
+    ranked = sorted(
+        freq.keys(),
+        key=lambda k: (1 if k in known_aliases else 0, freq[k], len(k)),
+        reverse=True,
+    )[:14]
+
+    if not ranked:
+        return None
+
+    matched, missing = [], []
+    for key in ranked:
+        pat = r'(?<!\w)' + re.escape(key) + r'(?!\w)'
+        if re.search(pat, resume_text, re.IGNORECASE):
+            matched.append(display[key])
+        else:
+            missing.append(display[key])
+
+    return {
+        'matched_keywords': matched,
+        'missing_keywords': missing,
+        'match_percentage': int((len(matched) / max(1, len(ranked))) * 100),
+    }
+
+
+def _handle_resume_upload_request():
+    """Score an uploaded or pasted resume and save the result to the signed-in user."""
     user_id = get_authenticated_user_id()
+
+    # Rate limit resume analysis per user (20 requests / 5 minutes)
+    rl_key = f"resume:{user_id}"
+    if not current_app.config.get('TESTING', False) and is_login_rate_limited(rl_key, max_attempts=20, window_seconds=300):
+        return jsonify({'success': False, 'error': 'Too many resume checks in a short time. Wait a few minutes and try again.'}), 429
+    record_failed_login(rl_key, window_seconds=300)
+
     target_role = str(request.form.get('target_role') or request.form.get('role') or '').strip()
+    job_description = str(request.form.get('job_description') or '').strip()
 
     uploaded = request.files.get('resume') or request.files.get('resume_file')
     pasted_text = str(request.form.get('resume_text') or '').strip()
@@ -54,6 +147,8 @@ def _handle_resume_upload_request():
             raw_bytes = uploaded.read()
             if len(raw_bytes) > MAX_RESUME_BYTES:
                 return jsonify({'success': False, 'error': 'File is too large (max 8 MB).'}), 400
+            if not _validate_resume_magic_bytes(ext, raw_bytes):
+                return jsonify({'success': False, 'error': f'The uploaded file does not appear to be a valid {ext.upper()} document.'}), 400
             upload_dir = current_app.config.get('UPLOAD_FOLDER') or os.path.join(current_app.root_path, 'uploads')
             os.makedirs(upload_dir, exist_ok=True)
             temp_path = os.path.join(upload_dir, f"tmp_{secrets.token_hex(6)}_{filename}")
@@ -75,7 +170,7 @@ def _handle_resume_upload_request():
         full_res = parse_resume(text)
         quality_score = int((ats_res.get('ats_score', 0) * 0.6) + (full_res.get('overall_score', 0) * 0.4))
 
-        # Keyword match against target role if specified
+        # Match target role using alias-aware guide_rules.resume_mentions
         role_match = None
         if target_role:
             t_low = target_role.lower().strip()
@@ -83,24 +178,30 @@ def _handle_resume_upload_request():
                 (r for r in catalog.ROLES if t_low == r['name'].lower() or t_low == r['id']),
                 None
             )
-            role_info = {
-                'role': matched_role['name'] if matched_role else target_role,
-                'required_skills': list(matched_role['skills']) if matched_role else ['Python', 'SQL', 'Git', 'REST APIs'],
-            }
-            req = (role_info or {}).get('required_skills', [])
-            all_found = [s.lower() for s in (full_res.get('skills', []) + parsed_basic.get('skills', []))]
-            matched = [s for s in req if any(s.lower() in fs or fs in s.lower() for fs in all_found)]
+            role_name = matched_role['name'] if matched_role else target_role
+            req = list(matched_role['skills']) if matched_role else ['Python', 'SQL', 'Git', 'REST APIs']
+            matched = guide_rules.resume_mentions(text, req)
             missing = [s for s in req if s not in matched]
             role_match = {
-                'target_role': (role_info or {}).get('role', target_role),
+                'target_role': role_name,
                 'matched_skills': matched,
                 'missing_skills': missing,
                 'match_percentage': int((len(matched) / max(1, len(req))) * 100),
             }
 
+        jd_match = _match_job_description(text, job_description)
+
         recommendations = list(full_res.get('recommendations', []))
         if role_match and role_match['missing_skills']:
             recommendations.insert(0, f"Add demonstrable experience or project proof for target-role skills: {', '.join(role_match['missing_skills'][:5])}.")
+        if jd_match and jd_match['missing_keywords']:
+            recommendations.insert(0, f"Consider weaving relevant job-posting terms into your bullets: {', '.join(jd_match['missing_keywords'][:5])}.")
+
+        skills_found = list(dict.fromkeys(
+            guide_rules.resume_mentions(text, catalog.all_skills())
+            + full_res.get('skills', [])
+            + parsed_basic.get('skills', [])
+        ))
 
         response_payload = {
             'filename': filename,
@@ -108,12 +209,13 @@ def _handle_resume_upload_request():
             'overall_score': quality_score,
             'breakdown': full_res.get('breakdown', {}),
             'ats_details': ats_res,
-            'skills_found': list(dict.fromkeys(full_res.get('skills', []) + parsed_basic.get('skills', []))),
+            'skills_found': skills_found,
             'experience_years': parsed_basic.get('experience_years', 0),
             'education': parsed_basic.get('education', []),
             'recommendations': recommendations,
             'priority_gaps': full_res.get('priority_gaps', []),
             'role_match': role_match,
+            'jd_match': jd_match,
             'word_count': len(text.split()),
         }
 
@@ -123,8 +225,9 @@ def _handle_resume_upload_request():
                 'resume_text': text[:5000],
                 'ats_score': ats_res.get('ats_score', 0),
                 'overall_score': quality_score,
-                'skills': response_payload['skills_found'],
+                'skills': skills_found,
                 'recommendations': recommendations,
+                'score_parts': ats_res.get('parts', []),
                 'target_role': target_role or (role_match['target_role'] if role_match else ''),
                 'formatting_score': full_res.get('breakdown', {}).get('format', 0),
                 'keyword_score': full_res.get('breakdown', {}).get('keywords', 0),

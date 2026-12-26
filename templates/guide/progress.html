@@ -1,0 +1,34 @@
+{% extends 'workspace_base.html' %}
+{% set area = 'plan' %}
+
+{% block title %}Your progress — Career Assistant{% endblock %}
+
+{% block content %}
+<div class="page-body">
+<div><h1>Your progress</h1></div>
+
+<section class="panel rise" aria-labelledby="scores-heading">
+  <h2 id="scores-heading">Resume scores</h2>
+  {% if history %}
+    <ul class="meter-list">
+      {% for item in history %}
+        <li class="meter"><span>{{ item.date }}</span><span class="meter-bar"><span class="meter-fill" style="width: {{ item.score }}%"></span></span><span class="tabular">{{ item.score }}</span></li>
+      {% endfor %}
+    </ul>
+  {% else %}
+    <p>No resume checks yet. Each check will appear here with its date and score.</p>
+  {% endif %}
+</section>
+
+<section class="panel rise d1" aria-labelledby="done-heading">
+  <h2 id="done-heading">Finished tasks</h2>
+  {% if finished %}
+    <ul class="guide-plain-list">
+      {% for task in finished %}<li>{{ task.title }} <span class="guide-task-meta">{{ (task.done_at or '')[:10] }}</span></li>{% endfor %}
+    </ul>
+  {% else %}
+    <p>No finished tasks yet. Tick a task on your plan and it will appear here.</p>
+  {% endif %}
+</section>
+</div>
+{% endblock %}

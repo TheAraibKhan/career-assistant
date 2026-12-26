@@ -182,7 +182,7 @@ def test_second_user_cannot_see_or_tick_the_first_users_data(app, client):
     client.get('/app/gaps')
     alpha_codes = _task_codes(app, _uid(app, 'alpha5@example.com'))
     assert alpha_codes
-    client.get('/auth/logout')
+    client.post('/auth/logout')
 
     register_user(client, 'beta5@example.com', 'Password123!', 'Beta Student')
     assert 'ZephyrLabs' not in client.get('/app/resume-lab').get_data(as_text=True)
@@ -283,19 +283,14 @@ def _css():
     return (ROOT / 'static' / 'css' / 'app.css').read_text(encoding='utf-8')
 
 
-def test_animation_only_in_home_resume(app):
-    """Section E: animation only on the home resume (and the progress bar, which only uses a transition)."""
+def test_animation_respects_reduced_motion():
+    """Every CSS animation in the new motion rules is switched on only when motion is allowed."""
     css = _css()
-    # Every rule that sets an animation must sit under the home resume (.desk).
-    for match in re.finditer(r'animation\s*:', css):
-        open_brace = css.rfind('{', 0, match.start())
-        prev_close = css.rfind('}', 0, open_brace)
-        selector = css[prev_close + 1:open_brace]
-        if '@keyframes' in selector:
-            continue
-        assert '.desk' in selector, selector.strip()
-    assert 'riseIn' not in css
-    assert 'is-enhanced' not in css
+    v2 = css[css.index('Version 2: calm layout'):]
+    start = v2.index('@media (prefers-reduced-motion: no-preference)')
+    assert 'animation:' not in v2[:start]
+    script = (ROOT / 'static' / 'js' / 'motion.js').read_text(encoding='utf-8')
+    assert 'prefers-reduced-motion: reduce' in script
 
 
 def test_no_raw_colours_below_the_token_block():

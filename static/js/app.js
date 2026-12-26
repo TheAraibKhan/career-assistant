@@ -594,6 +594,265 @@
     });
   }
 
+
+  /* -------------------------------------------------------------------
+     Instant task toggle on /app/plan (progressive enhancement)
+     ------------------------------------------------------------------- */
+  function initPlanTaskToggles() {
+    var forms = document.querySelectorAll('.guide-task-form[data-task-code]');
+    if (!forms.length) return;
+
+    forms.forEach(function (form) {
+      form.addEventListener('submit', async function (e) {
+        e.preventDefault();
+        var code = form.getAttribute('data-task-code');
+        var btn = form.querySelector('button[type="submit"]');
+        var fd = new FormData(form);
+        if (btn) btn.disabled = true;
+
+        try {
+          var resp = await fetch(form.getAttribute('action'), {
+            method: 'POST',
+            headers: {
+              'X-Requested-With': 'XMLHttpRequest',
+              'Accept': 'application/json',
+              'X-CSRFToken': window.CA && window.CA.csrfToken ? window.CA.csrfToken() : ''
+            },
+            body: fd
+          });
+          var data = await resp.json();
+          if (!resp.ok || !data || !data.success) {
+            if (window.CA && window.CA.toast) window.CA.toast((data && data.error) || 'Could not update task.', 'error');
+            return;
+          }
+
+          var isDone = Boolean(data.done);
+          document.querySelectorAll('.guide-task[data-task-code="' + code + '"]').forEach(function (row) {
+            row.classList.toggle('done', isDone);
+            var meta = row.querySelector('.guide-task-meta');
+            if (meta) meta.hidden = !isDone;
+            var doneInput = row.querySelector('input[name="done"]');
+            if (doneInput) doneInput.value = isDone ? '0' : '1';
+            var rowBtn = row.querySelector('button[type="submit"]');
+            if (rowBtn) rowBtn.textContent = isDone ? 'Mark not done' : 'Mark done';
+          });
+
+          var progLabel = document.getElementById('plan-progress-label');
+          var progFill = document.getElementById('plan-progress-fill');
+          if (progLabel && typeof data.done_count === 'number' && typeof data.total_count === 'number') {
+            progLabel.textContent = data.done_count + ' of ' + data.total_count + ' tasks done.';
+          }
+          if (progFill && data.total_count > 0) {
+            progFill.style.width = Math.floor((data.done_count * 100) / data.total_count) + '%';
+          }
+        } catch (err) {
+          form.submit();
+        } finally {
+          if (btn) btn.disabled = false;
+        }
+      });
+    });
+  }
+
+
+  /* -------------------------------------------------------------------
+     Subtle 3D desk tilt on Auth sheet stack (max 2deg, desktop fine pointer only)
+     ------------------------------------------------------------------- */
+  function initAuthSheetTilt() {
+    var desk = document.querySelector('.auth-desk');
+    var stack = desk ? desk.querySelector('.auth-stack') : null;
+    if (!desk || !stack) return;
+    if (!finePointerQuery.matches || prefersReducedMotion() || !desktopQuery.matches) return;
+
+    var maxTilt = 2;
+    var curX = 0, curY = 0, targetX = 0, targetY = 0, rafId = null;
+
+    function render() {
+      curX += (targetX - curX) * 0.14;
+      curY += (targetY - curY) * 0.14;
+      stack.style.transform = 'rotateX(' + curX.toFixed(2) + 'deg) rotateY(' + curY.toFixed(2) + 'deg)';
+      if (Math.abs(targetX - curX) > 0.02 || Math.abs(targetY - curY) > 0.02) {
+        rafId = window.requestAnimationFrame(render);
+      } else {
+        rafId = null;
+      }
+    }
+
+    function schedule() {
+      if (!rafId) rafId = window.requestAnimationFrame(render);
+    }
+
+    desk.addEventListener('pointermove', function (e) {
+      if (!finePointerQuery.matches || prefersReducedMotion() || !desktopQuery.matches) return;
+      var rect = desk.getBoundingClientRect();
+      var nx = ((e.clientX - rect.left) / rect.width - 0.5) * 2;
+      var ny = ((e.clientY - rect.top) / rect.height - 0.5) * 2;
+      targetY = Math.max(-maxTilt, Math.min(maxTilt, nx * maxTilt));
+      targetX = Math.max(-maxTilt, Math.min(maxTilt, -ny * maxTilt));
+      schedule();
+    });
+
+    desk.addEventListener('pointerleave', function () {
+      targetX = 0;
+      targetY = 0;
+      schedule();
+    });
+  }
+
+
+  /* -------------------------------------------------------------------
+     Editorial Folio Auth: password toggle, live Caveat notes & 3D tilt
+     ------------------------------------------------------------------- */
+  function initFolioAuth() {
+    // Password show/hide toggles
+    document.querySelectorAll('[data-pw-toggle]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var inp = document.getElementById(btn.getAttribute('data-pw-toggle'));
+        if (!inp) return;
+        var show = inp.type === 'password';
+        inp.type = show ? 'text' : 'password';
+        btn.setAttribute('aria-label', show ? 'Hide password' : 'Show password');
+      });
+    });
+
+    function markField(input, noteEl, ok, msg, isErr) {
+      input.classList.toggle('is-valid', Boolean(ok));
+      input.classList.toggle('is-invalid', Boolean(isErr));
+      var shell = input.closest('.folio-input-shell');
+      var chk = shell ? shell.querySelector('.field-check') : null;
+      if (chk) chk.classList.toggle('is-show', Boolean(ok));
+      if (noteEl) {
+        noteEl.textContent = msg || '';
+        noteEl.classList.toggle('is-err', Boolean(isErr));
+        noteEl.classList.toggle('is-show', Boolean(ok || isErr));
+      }
+    }
+
+    document.querySelectorAll('[data-validate-name]').forEach(function (inp) {
+      var note = document.getElementById(inp.getAttribute('data-validate-name'));
+      inp.addEventListener('input', function () {
+        var v = inp.value.trim();
+        markField(inp, note, v.length >= 2, 'looks good', false);
+      });
+    });
+
+    document.querySelectorAll('[data-validate-email]').forEach(function (inp) {
+      var note = document.getElementById(inp.getAttribute('data-validate-email'));
+      inp.addEventListener('input', function () {
+        var ok = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(inp.value.trim());
+        markField(inp, note, ok, 'valid email', false);
+      });
+    });
+
+    var meter = document.querySelector('[data-pw-meter]');
+    var pwField = document.querySelector('[data-strength-note]');
+    var confirmField = document.querySelector('[data-confirm-for]');
+
+    function checkConfirm() {
+      if (!confirmField) return;
+      var target = document.getElementById(confirmField.getAttribute('data-confirm-for'));
+      var note = document.getElementById(confirmField.getAttribute('data-confirm-note'));
+      if (!confirmField.value) {
+        markField(confirmField, note, false, '', false);
+        return;
+      }
+      var ok = confirmField.value.length >= 8 && target && confirmField.value === target.value;
+      markField(confirmField, note, ok, ok ? 'matches' : 'does not match', !ok);
+    }
+
+    if (pwField && meter) {
+      var note = document.getElementById(pwField.getAttribute('data-strength-note'));
+      var spans = meter.querySelectorAll('span');
+      pwField.addEventListener('input', function () {
+        var v = pwField.value;
+        var s = 0;
+        if (v.length >= 8) s++;
+        if (/[a-z]/.test(v) && /[A-Z]/.test(v)) s++;
+        if (/[0-9]/.test(v)) s++;
+        if (/[^A-Za-z0-9]/.test(v) || v.length >= 12) s++;
+        spans.forEach(function (el, i) {
+          el.className = i < s ? (s <= 1 ? 'w' : (s <= 2 ? 'f' : 's')) : '';
+        });
+        if (!v) {
+          if (note) note.classList.remove('is-show', 'is-err');
+          pwField.classList.remove('is-valid', 'is-invalid');
+        } else if (s <= 1) {
+          markField(pwField, note, false, 'add more characters', true);
+        } else if (s === 2) {
+          markField(pwField, note, true, 'fair — add a number', false);
+        } else {
+          markField(pwField, note, true, 'strong', false);
+        }
+        if (confirmField && confirmField.value) checkConfirm();
+      });
+    }
+
+    if (confirmField) {
+      confirmField.addEventListener('input', checkConfirm);
+    }
+
+    // Multi-layer 3D parallax folio tilt (<= 3.2deg, pauses while typing)
+    var desk = document.querySelector('[data-folio-desk]');
+    var stack = document.querySelector('[data-folio-stack]');
+    var back = document.querySelector('[data-folio-back]');
+    var mid = document.querySelector('[data-folio-mid]');
+    if (!desk || !stack || prefersReducedMotion() || !finePointerQuery.matches) return;
+
+    var wideQuery = window.matchMedia('(min-width: 720px)');
+    var typing = false;
+    var cx = 1.2, cy = -1.8, tx = 1.2, ty = -1.8, rafId = null;
+
+    document.addEventListener('focusin', function (e) {
+      if (e.target && e.target.matches('input')) { typing = true; tx = 0; ty = 0; schedule(); }
+    });
+    document.addEventListener('focusout', function () {
+      typing = false;
+      tx = 1.2;
+      ty = -1.8;
+      schedule();
+    });
+
+    function render() {
+      if (!wideQuery.matches) {
+        stack.style.transform = '';
+        rafId = null;
+        return;
+      }
+      cx += (tx - cx) * 0.12;
+      cy += (ty - cy) * 0.12;
+      stack.style.transform = 'rotateX(' + cx.toFixed(2) + 'deg) rotateY(' + cy.toFixed(2) + 'deg)';
+      if (mid) mid.style.transform = 'translate3d(' + (-10 - cy * 1.6).toFixed(1) + 'px,' + (6 + cx * 1.4).toFixed(1) + 'px,-16px) rotate(' + (-1.7 - cy * 0.14).toFixed(2) + 'deg)';
+      if (back) back.style.transform = 'translate3d(' + (cy * 2.2).toFixed(1) + 'px,' + (-cx * 1.8).toFixed(1) + 'px,-34px) rotate(' + (1.1 + cy * 0.12).toFixed(2) + 'deg)';
+      if (Math.abs(tx - cx) > 0.02 || Math.abs(ty - cy) > 0.02) {
+        rafId = window.requestAnimationFrame(render);
+      } else {
+        rafId = null;
+      }
+    }
+
+    function schedule() {
+      if (!rafId) rafId = window.requestAnimationFrame(render);
+    }
+
+    desk.addEventListener('pointermove', function (e) {
+      if (!wideQuery.matches || typing || prefersReducedMotion() || !finePointerQuery.matches) return;
+      var r = desk.getBoundingClientRect();
+      var nx = Math.max(-1.1, Math.min(1.1, ((e.clientX - r.left) / r.width - 0.5) * 2));
+      var ny = Math.max(-1.1, Math.min(1.1, ((e.clientY - r.top) / r.height - 0.5) * 2));
+      ty = nx * 3.2;
+      tx = -ny * 2.8;
+      schedule();
+    });
+
+    desk.addEventListener('pointerleave', function () {
+      if (!typing) {
+        tx = 1.2;
+        ty = -1.8;
+        schedule();
+      }
+    });
+  }
+
   /* Boot on DOMContentLoaded */
   document.addEventListener('DOMContentLoaded', function () {
     initCsrfForms();
@@ -602,7 +861,10 @@
     initAppMenu();
     initHeroScoreCounter();
     initHeroPointerTilt();
+    initAuthSheetTilt();
+    initFolioAuth();
     initPaperTray();
     initDashboardHistory();
+    initPlanTaskToggles();
   });
 })();

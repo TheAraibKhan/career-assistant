@@ -1,16 +1,37 @@
-"""User authentication and session management."""
+"""User authentication, rate limiting, password reset tokens, and session management."""
 import re
 import secrets
+import time
 import bcrypt
 from functools import wraps
-from datetime import datetime
-from flask import session, redirect, url_for, request, jsonify, g
+from datetime import datetime, timezone
+from flask import session, redirect, url_for, request, jsonify, current_app
+from itsdangerous import URLSafeTimedSerializer, BadSignature, SignatureExpired
 from database.db import get_db
 
-# Simple in-memory failed login attempt tracker (IP/email -> list of timestamps)
+# Bounded in-memory rate-limit tracker (key -> list of timestamps)
 _LOGIN_ATTEMPTS = {}
 _MAX_ATTEMPTS = 10
 _WINDOW_SECONDS = 300
+_MAX_TRACKED_KEYS = 10000
+
+
+def _now_iso():
+    return datetime.now(timezone.utc).isoformat()
+
+
+def _prune_rate_limit_store(now):
+    """Prevent unbounded memory growth under distributed brute-force attempts."""
+    if len(_LOGIN_ATTEMPTS) <= _MAX_TRACKED_KEYS:
+        return
+    expired = [k for k, vals in _LOGIN_ATTEMPTS.items() if not vals or (now - vals[-1]) >= _WINDOW_SECONDS]
+    for k in expired:
+        _LOGIN_ATTEMPTS.pop(k, None)
+    # If still over cap, evict oldest entries
+    if len(_LOGIN_ATTEMPTS) > _MAX_TRACKED_KEYS:
+        by_age = sorted(_LOGIN_ATTEMPTS.items(), key=lambda kv: kv[1][-1] if kv[1] else 0)
+        for k, _ in by_age[:len(_LOGIN_ATTEMPTS) - _MAX_TRACKED_KEYS // 2]:
+            _LOGIN_ATTEMPTS.pop(k, None)
 
 
 def hash_password(password):
@@ -26,7 +47,8 @@ def verify_password(password, pwd_hash):
         if pwd_hash.startswith('$2'):
             return bcrypt.checkpw(password.encode('utf-8'), pwd_hash.encode('utf-8'))
 
-        import hashlib, hmac
+        import hashlib
+        import hmac
         salt, hash_val = pwd_hash.split('$', 1)
         pwd_verify = hashlib.pbkdf2_hmac('sha256', password.encode(), salt.encode(), 100000)
         return hmac.compare_digest(pwd_verify.hex(), hash_val)
@@ -40,27 +62,70 @@ def _validate_email(email):
     return bool(re.match(pattern, email))
 
 
-def is_login_rate_limited(key):
-    """Check whether a client key has exceeded failed login attempts."""
-    import time
+def is_login_rate_limited(key, max_attempts=None, window_seconds=None):
+    """Check whether a client key has exceeded allowed attempts."""
     now = time.time()
-    attempts = [t for t in _LOGIN_ATTEMPTS.get(str(key), []) if now - t < _WINDOW_SECONDS]
-    _LOGIN_ATTEMPTS[str(key)] = attempts
-    return len(attempts) >= _MAX_ATTEMPTS
+    limit = _MAX_ATTEMPTS if max_attempts is None else int(max_attempts)
+    window = _WINDOW_SECONDS if window_seconds is None else int(window_seconds)
+    k = str(key)
+    attempts = [t for t in _LOGIN_ATTEMPTS.get(k, []) if now - t < window]
+    if attempts:
+        _LOGIN_ATTEMPTS[k] = attempts
+    else:
+        _LOGIN_ATTEMPTS.pop(k, None)
+    return len(attempts) >= limit
 
 
-def record_failed_login(key):
-    """Record a failed login attempt."""
-    import time
+def record_failed_login(key, window_seconds=None):
+    """Record an attempt timestamp for rate limiting."""
     now = time.time()
-    attempts = [t for t in _LOGIN_ATTEMPTS.get(str(key), []) if now - t < _WINDOW_SECONDS]
+    window = _WINDOW_SECONDS if window_seconds is None else int(window_seconds)
+    k = str(key)
+    attempts = [t for t in _LOGIN_ATTEMPTS.get(k, []) if now - t < window]
     attempts.append(now)
-    _LOGIN_ATTEMPTS[str(key)] = attempts
+    _LOGIN_ATTEMPTS[k] = attempts
+    _prune_rate_limit_store(now)
 
 
 def clear_failed_logins(key):
     """Clear failed attempts after successful login."""
     _LOGIN_ATTEMPTS.pop(str(key), None)
+
+
+def generate_password_reset_token(user_id, password_hash):
+    """Create a signed, time-limited password reset token invalidated once password changes."""
+    serializer = URLSafeTimedSerializer(current_app.secret_key)
+    # Include a short fingerprint of password_hash so the token is single-use
+    pw_fingerprint = (password_hash or '')[-12:]
+    return serializer.dumps({'uid': int(user_id), 'fp': pw_fingerprint}, salt='ca-password-reset')
+
+
+def verify_password_reset_token(token, max_age=3600):
+    """Verify token and return active user row if valid and unused, else None."""
+    if not token:
+        return None
+    serializer = URLSafeTimedSerializer(current_app.secret_key)
+    try:
+        data = serializer.loads(token, salt='ca-password-reset', max_age=max_age)
+    except (BadSignature, SignatureExpired):
+        return None
+    user = get_user_by_id(data.get('uid'))
+    if not user:
+        return None
+    if (user['password_hash'] or '')[-12:] != data.get('fp'):
+        return None
+    return user
+
+
+def get_user_by_email(email):
+    """Get active user by email address."""
+    if not email:
+        return None
+    db = get_db()
+    return db.execute(
+        'SELECT * FROM users WHERE email = ? AND is_active = 1',
+        (email.strip().lower(),)
+    ).fetchone()
 
 
 def create_user(email, password, full_name):
@@ -78,7 +143,7 @@ def create_user(email, password, full_name):
         return {'error': 'Name must be between 2 and 100 characters.'}
 
     db = get_db()
-    now = datetime.utcnow().isoformat()
+    now = _now_iso()
 
     existing = db.execute('SELECT id FROM users WHERE email = ?', (email,)).fetchone()
     if existing:
@@ -93,7 +158,6 @@ def create_user(email, password, full_name):
             (email, pwd_hash, full_name, now, now)
         )
         user_id = cursor.lastrowid
-        # Initialize baseline stats & subscription records cleanly
         uid_str = str(user_id)
         db.execute(
             '''INSERT OR IGNORE INTO user_stats
@@ -138,7 +202,7 @@ def authenticate_user(email, password):
         return None
 
     if verify_password(password, user['password_hash']):
-        now = datetime.utcnow().isoformat()
+        now = _now_iso()
         db.execute('UPDATE users SET last_login = ? WHERE id = ?', (now, user['id']))
         if not user['password_hash'].startswith('$2'):
             db.execute('UPDATE users SET password_hash = ? WHERE id = ?', (hash_password(password), user['id']))
@@ -149,7 +213,7 @@ def authenticate_user(email, password):
 
 
 def get_user_by_id(user_id):
-    """Get active user by ID (never returns password_hash if exclude_hash requested)."""
+    """Get active user by ID."""
     if user_id is None:
         return None
     db = get_db()
@@ -200,7 +264,7 @@ def update_user_profile(user_id, full_name=None, profile_image_path=None,
                         new_password=None):
     """Update user profile fields and optional password."""
     db = get_db()
-    now = datetime.utcnow().isoformat()
+    now = _now_iso()
 
     fields = []
     values = []

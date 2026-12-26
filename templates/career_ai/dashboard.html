@@ -4,66 +4,186 @@
 {% block title %}Your next step — Career Assistant{% endblock %}
 
 {% block content %}
-<div class="page-header">
-  <div>
-    <h1>Your next step</h1>
+<div class="page-body" id="dashboard-root" data-user-id="{{ current_user.id if current_user else '' }}">
+  <div class="dash-head">
+    <div>
+      <h1>Your next step</h1>
+      {% if snap.role_name %}
+        <p class="page-sub">{{ snap.role_name }} · {{ snap.hours_per_week }} hours a week</p>
+      {% else %}
+        <p class="page-sub">Set your target role and weekly pace to build your plan.</p>
+      {% endif %}
+    </div>
+    {% if snap.has_profile %}
+      <a href="{{ url_for('career_ai.onboarding') }}" class="btn btn-secondary btn-sm">Edit role and hours</a>
+    {% endif %}
+  </div>
+
+  {% include 'partials/stage_bar.html' %}
+
+  <div class="dash-editorial-grid">
+    <!-- Latest Score Sheet -->
+    <section class="sheet-card dash-score-sheet" aria-labelledby="score-heading">
+      <div class="panel-head">
+        <span class="section-kicker">Latest score</span>
+        <a href="{{ url_for('career_ai.resume_lab') }}" class="panel-link">Check resume</a>
+      </div>
+      {% if snap.score_parts %}
+        <div class="dash-big-score">
+          <span class="dash-score-num tabular">{{ snap.score_total }}</span>
+          <span class="dash-score-denom">/ 100</span>
+        </div>
+        <h2 id="score-heading" class="sr-only">Latest resume check</h2>
+        <ul class="guide-score-parts">
+          {% for part in snap.score_parts %}
+            <li>
+              <span class="score-part-name">{{ part.label }}</span>
+              <span class="score-part-bar" aria-hidden="true">
+                <span class="score-part-fill" style="width: {{ (part.points * 100 // part.max) if part.max else 0 }}%;"></span>
+              </span>
+              <span class="tabular score-part-val">{{ part.points }} / {{ part.max }}</span>
+            </li>
+          {% endfor %}
+        </ul>
+      {% else %}
+        <h2 id="score-heading" class="sheet-heading">No resume checks yet</h2>
+        <p class="sheet-muted">Your latest score out of 100 and its six criteria will appear here after your first check.</p>
+        <div class="sheet-action-row">
+          <a href="{{ url_for('career_ai.resume_lab') }}" class="btn btn-secondary btn-sm">Check my resume</a>
+        </div>
+      {% endif %}
+    </section>
+
+    <!-- Next Fix & Recommended Step Sheet -->
+    <section class="sheet-card sheet-accent dash-next-sheet" aria-labelledby="next-fix-heading">
+      <div class="panel-head">
+        <span class="section-kicker">Next fix</span>
+        {% if snap.role_name %}
+          <span class="sheet-meta">{{ snap.role_name }}</span>
+        {% endif %}
+      </div>
+      <h2 id="next-fix-heading" class="dash-next-title">{{ snap.next.title }}</h2>
+      {% if snap.next.stage == 'gaps' and snap.gaps %}
+        <ul class="chips">
+          {% for gap in snap.gaps %}
+            <li class="chip">{{ gap.skill }}</li>
+          {% endfor %}
+        </ul>
+      {% elif snap.gaps %}
+        <p class="sheet-muted">Priority focus: {{ snap.gaps[0].skill }} — {{ snap.gaps[0].build_idea }}</p>
+      {% else %}
+        <p class="sheet-muted">Each step updates automatically as you check drafts and complete weekly tasks.</p>
+      {% endif %}
+      {% set targets = {
+        'onboarding': url_for('career_ai.onboarding'),
+        'resume': url_for('career_ai.resume_lab'),
+        'gaps': url_for('guide.gaps'),
+        'plan': url_for('guide.plan'),
+      } %}
+      <div class="sheet-action-row">
+        <a class="btn btn-primary" href="{{ targets[snap.next.target] }}">{{ snap.next.button }}</a>
+      </div>
+    </section>
+  </div>
+
+  <!-- Recent Scores SVG Trend Line -->
+  <section class="sheet-card" aria-labelledby="trend-heading">
+    <div class="panel-head">
+      <div>
+        <span class="section-kicker">Score history</span>
+        <h2 id="trend-heading" class="sheet-heading">Recent resume scores</h2>
+      </div>
+      {% if snap.scores %}
+        <span class="sheet-meta tabular">Newest first: {{ snap.scores|join(', ') }}</span>
+      {% endif %}
+    </div>
+
+    {% if snap.scores and snap.scores|length >= 2 %}
+      {% set ordered = snap.scores|reverse|list %}
+      {% set count = ordered|length %}
+      {% set ns = namespace(points=[]) %}
+      {% for sc in ordered %}
+        {% set x = (48 + (loop.index0 * 476 / (count - 1)))|round(1) %}
+        {% set y = (128 - (sc * 1.04))|round(1) %}
+        {% set ns.points = ns.points + [x ~ ',' ~ y] %}
+      {% endfor %}
+      <div class="trend-chart-wrap">
+        <svg class="trend-svg" viewBox="0 0 560 154" role="img" aria-label="Line chart of your {{ count }} most recent resume scores, from {{ ordered[0] }} to {{ ordered[-1] }} out of 100">
+          <title>Recent resume scores</title>
+          <desc>Scores in chronological order: {{ ordered|join(', ') }} out of 100.</desc>
+          <line class="trend-grid-line" x1="40" y1="24" x2="536" y2="24"/>
+          <line class="trend-grid-line" x1="40" y1="76" x2="536" y2="76"/>
+          <line class="trend-grid-line" x1="40" y1="128" x2="536" y2="128"/>
+          <text class="trend-axis-label" x="30" y="28">100</text>
+          <text class="trend-axis-label" x="30" y="80">50</text>
+          <text class="trend-axis-label" x="30" y="132">0</text>
+
+          <polyline class="trend-line" pathLength="100" points="{{ ns.points|join(' ') }}"/>
+
+          {% for sc in ordered %}
+            {% set x = (48 + (loop.index0 * 476 / (count - 1)))|round(1) %}
+            {% set y = (128 - (sc * 1.04))|round(1) %}
+            <circle class="trend-dot{% if loop.last %} is-latest{% endif %}" cx="{{ x }}" cy="{{ y }}" r="{% if loop.last %}5{% else %}4{% endif %}"/>
+            <text class="trend-point-label{% if loop.last %} is-latest{% endif %}" x="{{ x }}" y="{{ (y - 10)|round(1) }}">{{ sc }}</text>
+          {% endfor %}
+        </svg>
+      </div>
+    {% else %}
+      <div class="trend-empty">
+        <p class="sheet-muted">
+          {% if snap.scores and snap.scores|length == 1 %}
+            You have one saved check ({{ snap.scores[0] }}/100). Run a second check after editing your draft to plot your score trend line.
+          {% else %}
+            Run at least two resume checks to see your score trend line drawn here.
+          {% endif %}
+        </p>
+        <a href="{{ url_for('career_ai.resume_lab') }}" class="btn btn-secondary btn-sm">Check my resume</a>
+      </div>
+    {% endif %}
+  </section>
+
+  <!-- This Week & Plan Progress -->
+  <div class="panel-grid">
+    <section class="sheet-card{% if not snap.total_count %} ghost{% endif %}" aria-labelledby="week-heading">
+      <div class="panel-head">
+        <h2 id="week-heading" class="sheet-heading">This week</h2>
+        {% if snap.this_week %}
+          <a href="{{ url_for('guide.plan') }}" class="panel-link">Open plan</a>
+        {% endif %}
+      </div>
+      {% if snap.this_week %}
+        <ul class="guide-plain-list">
+          {% for task in snap.this_week %}
+            <li class="week-item">
+              <span class="week-dot" aria-hidden="true"></span>
+              <span class="guide-task-title">{{ task.title }}</span>
+            </li>
+          {% endfor %}
+        </ul>
+      {% elif snap.total_count == 0 %}
+        <p class="sheet-muted">No tasks yet. Review your skill gaps to create your weekly list.</p>
+      {% else %}
+        <p class="sheet-muted">Nothing left to do this week.</p>
+      {% endif %}
+    </section>
+
+    <section class="sheet-card" aria-labelledby="progress-heading">
+      <div class="panel-head">
+        <h2 id="progress-heading" class="sheet-heading">Plan progress</h2>
+        {% if snap.total_count %}
+          <span class="progress-pct tabular">{{ snap.done_count * 100 // snap.total_count }}%</span>
+        {% endif %}
+      </div>
+      {% if snap.total_count %}
+        <p class="progress-summary">{{ snap.done_count }} of {{ snap.total_count }} tasks done.</p>
+      {% else %}
+        <p class="sheet-muted">Tasks appear here once you choose a target role and review your gaps.</p>
+      {% endif %}
+      <div class="progress-track" role="progressbar" aria-label="Tasks done"
+           aria-valuemin="0" aria-valuemax="{{ snap.total_count or 1 }}" aria-valuenow="{{ snap.done_count }}">
+        <div class="progress-fill" style="width: {{ (snap.done_count * 100 // snap.total_count) if snap.total_count else 0 }}%;"></div>
+      </div>
+    </section>
   </div>
 </div>
-
-{% include 'partials/stage_bar.html' %}
-
-<section class="guide-card guide-next" aria-label="Next step">
-  <p class="guide-next-title">{{ snap.next.title }}</p>
-  {% if snap.next.stage == 'gaps' %}
-    <ul class="guide-plain-list">
-      {% for gap in snap.gaps %}<li>{{ gap.skill }}</li>{% endfor %}
-    </ul>
-  {% endif %}
-  {% set targets = {
-    'onboarding': url_for('career_ai.onboarding'),
-    'resume': url_for('career_ai.resume_lab'),
-    'gaps': url_for('guide.gaps'),
-    'plan': url_for('guide.plan'),
-  } %}
-  <a class="btn btn-primary" href="{{ targets[snap.next.target] }}">{{ snap.next.button }}</a>
-</section>
-
-<section class="guide-block" aria-labelledby="week-heading">
-  <h2 id="week-heading">This week</h2>
-  {% if snap.this_week %}
-    <ul class="guide-plain-list">
-      {% for task in snap.this_week %}
-        <li><span class="guide-task-title">{{ task.title }}</span></li>
-      {% endfor %}
-    </ul>
-  {% elif snap.total_count == 0 %}
-    <p>No tasks yet. See your gaps to create them.</p>
-  {% else %}
-    <p>Nothing left to do this week.</p>
-  {% endif %}
-</section>
-
-<section class="guide-block" aria-labelledby="progress-heading">
-  <h2 id="progress-heading">Progress</h2>
-  {% if snap.total_count %}<p>{{ snap.done_count }} of {{ snap.total_count }} tasks done.</p>{% endif %}
-  <div class="progress-track" role="progressbar" aria-label="Tasks done"
-       aria-valuemin="0" aria-valuemax="{{ snap.total_count or 1 }}" aria-valuenow="{{ snap.done_count }}">
-    <div class="progress-fill" style="width: {{ (snap.done_count * 100 // snap.total_count) if snap.total_count else 0 }}%;"></div>
-  </div>
-
-  {% if snap.score_parts %}
-    <p class="guide-score-line">Latest resume check: {{ snap.score_total }} out of 100.</p>
-    <ul class="guide-score-parts">
-      {% for part in snap.score_parts %}
-        <li><span>{{ part.label }}</span> <span class="tabular">{{ part.points }} of {{ part.max }}</span></li>
-      {% endfor %}
-    </ul>
-  {% else %}
-    <p>No resume checks yet.</p>
-  {% endif %}
-
-  {% if snap.scores %}
-    <p class="guide-score-line">Recent resume scores, newest first: {{ snap.scores|join(', ') }}.</p>
-  {% endif %}
-</section>
 {% endblock %}

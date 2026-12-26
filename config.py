@@ -11,10 +11,11 @@ load_dotenv(dotenv_path=env_path)
 # Environment mode
 FLASK_ENV = os.environ.get('FLASK_ENV', 'development').lower()
 IS_PRODUCTION = FLASK_ENV == 'production'
-# Debug is off unless FLASK_DEBUG=1 is set on purpose (never on in the shared preview by default)
+# Debug is off unless FLASK_DEBUG=1 is set on purpose
 FLASK_DEBUG = os.environ.get('FLASK_DEBUG', '0') == '1'
 FLASK_HOST = os.environ.get('FLASK_HOST', '0.0.0.0')
 FLASK_PORT = int(os.environ.get('FLASK_PORT', '5000'))
+TRUST_PROXY = os.environ.get('TRUST_PROXY', '0') == '1'
 
 # Security — never use a static hardcoded secret in production
 _env_secret = os.environ.get('SECRET_KEY', '').strip()
@@ -27,6 +28,7 @@ else:
 
 SESSION_COOKIE_SECURE = os.environ.get('SESSION_COOKIE_SECURE', '1' if IS_PRODUCTION else '0') == '1'
 COOKIE_SECURE = SESSION_COOKIE_SECURE
+PASSWORD_RESET_MAX_AGE = int(os.environ.get('PASSWORD_RESET_MAX_AGE', '3600'))
 
 # Database
 DATABASE_PATH = os.environ.get('DATABASE_PATH', 'career_data.db')
@@ -46,9 +48,9 @@ MAX_CONTENT_LENGTH = 10 * 1024 * 1024   # 10 MB request cap
 FEATURE_FLAGS = {
     'resume_upload': True,
     'profile_image': True,
-    'ai_mentor': True,
     'user_accounts': True,
     'skill_roadmap': True,
+    'job_description_match': True,
 }
 
 # Ensure required runtime folders exist

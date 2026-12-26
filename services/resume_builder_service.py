@@ -1,10 +1,10 @@
 """
-Resume Builder Service - Build resumes with live HTML preview, validation, and real PDF/HTML/TXT export.
+Resume Builder Service - Build resumes with live HTML preview, validation, and styled PDF/HTML/TXT export.
 """
 import html
 import math
 import re
-from datetime import datetime
+from datetime import datetime, timezone
 from io import BytesIO
 from typing import Dict, List
 
@@ -14,33 +14,39 @@ RESUME_TEMPLATES = {
         'name': 'Classic ATS',
         'description': 'Clean single-column layout designed to parse reliably across all ATS platforms.',
         'preview': '━━━━━━━━━━━━━━━━━━━\n  Alex Morgan  |  alex@email.com\n━━━━━━━━━━━━━━━━━━━',
-        'sections': ['header', 'summary', 'experience', 'projects', 'skills', 'education'],
+        'sections': ['header', 'summary', 'experience', 'projects', 'skills', 'education', 'certifications'],
         'styling': {
             'colors': ['#18181B', '#52525B'],
             'font': 'Helvetica, Arial, sans-serif',
-            'spacing': 'compact'
+            'pdf_font': 'Helvetica',
+            'pdf_font_bold': 'Helvetica-Bold',
+            'spacing': 'compact',
         }
     },
     'modern': {
         'name': 'Editorial Accent',
         'description': 'Clean typography with a subtle pine-green accent line for tech and product roles.',
         'preview': '───────────────────\n  Alex Morgan\n  Software Engineer\n───────────────────',
-        'sections': ['header', 'summary', 'projects', 'experience', 'skills', 'education'],
+        'sections': ['header', 'summary', 'projects', 'experience', 'skills', 'education', 'certifications'],
         'styling': {
             'colors': ['#1B5E4A', '#374151'],
             'font': 'Helvetica, Arial, sans-serif',
-            'spacing': 'balanced'
+            'pdf_font': 'Helvetica',
+            'pdf_font_bold': 'Helvetica-Bold',
+            'spacing': 'balanced',
         }
     },
     'professional': {
         'name': 'Executive Formal',
-        'description': 'Structured, restrained layout suited for senior, corporate, and research roles.',
+        'description': 'Structured, restrained serif layout suited for senior, corporate, and research roles.',
         'preview': '═══════════════════\n  ALEX MORGAN\n  Senior Specialist\n═══════════════════',
-        'sections': ['header', 'summary', 'experience', 'skills', 'projects', 'education'],
+        'sections': ['header', 'summary', 'experience', 'skills', 'projects', 'education', 'certifications'],
         'styling': {
             'colors': ['#111827', '#4B5563'],
             'font': 'Georgia, Times New Roman, serif',
-            'spacing': 'formal'
+            'pdf_font': 'Times-Roman',
+            'pdf_font_bold': 'Times-Bold',
+            'spacing': 'formal',
         }
     }
 }
@@ -48,6 +54,25 @@ RESUME_TEMPLATES = {
 
 def _esc(val) -> str:
     return html.escape(str(val or ''), quote=True)
+
+
+def _normalize_latin1_punctuation(text: str) -> str:
+    """Replace common Unicode punctuation with crisp ASCII equivalents before Latin-1 encoding."""
+    replacements = {
+        '\u2014': ' - ',   # em dash
+        '\u2013': '-',     # en dash
+        '\u2018': "'",     # left single quote
+        '\u2019': "'",     # right single quote
+        '\u201c': '"',     # left double quote
+        '\u201d': '"',     # right double quote
+        '\u2022': '-',     # bullet
+        '\u00b7': '|',     # middle dot
+        '\u2026': '...',   # ellipsis
+        '\u00a0': ' ',     # non-breaking space
+    }
+    for src, dst in replacements.items():
+        text = text.replace(src, dst)
+    return text
 
 
 class ResumeFieldValidator:
@@ -91,7 +116,7 @@ class ResumeFieldValidator:
                 elif gpa_float < 2.5:
                     warnings.append('Only list your GPA if it strengthens your application (typically 3.0+).')
                 elif gpa_float > 10.0:
-                    errors.append('GPA value looks invalid (expected 0.0–4.0 scale or 0–10 CGPA).')
+                    errors.append('GPA value looks invalid (expected 0.0-4.0 scale or 0-10 CGPA).')
             except ValueError:
                 errors.append('GPA must be numeric (e.g., 3.75)')
 
@@ -101,7 +126,7 @@ class ResumeFieldValidator:
             'warnings': warnings,
             'suggestions': [
                 'Format clearly, e.g. "B.Tech in Computer Science"',
-                'Add 2–4 relevant courses if you are early in your degree',
+                'Add 2-4 relevant courses if you are early in your degree',
             ]
         }
 
@@ -120,7 +145,7 @@ class ResumeFieldValidator:
             errors.append('Add bullet points describing your work')
         else:
             if len(description) < 40:
-                suggestions.append('Add 1–2 more lines explaining the problem, your action, and the result.')
+                suggestions.append('Add 1-2 more lines explaining the problem, your action, and the result.')
             has_action_verb = any(
                 re.search(r'\b' + re.escape(v.lower()) + r'\b', description.lower())
                 for v, _ in ResumeFieldValidator.ACTION_VERBS
@@ -173,7 +198,7 @@ class ResumeFieldValidator:
         elif len(clean) < 5:
             suggestions.append(f'Add {5 - len(clean)} more relevant tools or technologies.')
         elif len(clean) > 24:
-            suggestions.append('Keep skills focused (12–20 strongest matches) rather than an exhaustive list.')
+            suggestions.append('Keep skills focused (12-20 strongest matches) rather than an exhaustive list.')
 
         return {
             'valid': len(errors) == 0,
@@ -205,9 +230,10 @@ class ResumeBuilder:
         if template_id not in RESUME_TEMPLATES:
             template_id = 'clean'
         template = RESUME_TEMPLATES[template_id]
-        now = datetime.utcnow().isoformat()
+        now_dt = datetime.now(timezone.utc)
+        now = now_dt.isoformat()
         return {
-            'id': f"resume_{int(datetime.utcnow().timestamp() * 1000)}",
+            'id': f"resume_{int(now_dt.timestamp() * 1000)}",
             'user_id': str(user_id),
             'title': 'Untitled Resume',
             'template_id': template_id,
@@ -248,7 +274,7 @@ class ResumeBuilder:
         if not str(personal.get('email', '')).strip():
             issues['errors'].append('Email address is required')
         if not str(resume_data.get('summary', '')).strip():
-            issues['suggestions'].append('Add a concise 2–3 sentence summary targeting your desired role')
+            issues['suggestions'].append('Add a concise 2-3 sentence summary targeting your desired role')
 
         if not resume_data.get('education'):
             issues['warnings'].append('Add your education background')
@@ -261,7 +287,7 @@ class ResumeBuilder:
             issues['sections_score']['experience'] = min(100, len(resume_data['experience']) * 50)
 
         if not resume_data.get('projects'):
-            issues['suggestions'].append('Include 1–2 hands-on projects with links')
+            issues['suggestions'].append('Include 1-2 hands-on projects with links')
         else:
             issues['sections_score']['projects'] = min(100, len(resume_data['projects']) * 50)
 
@@ -323,7 +349,7 @@ class ResumeBuilder:
             for proj in resume_data['projects']:
                 title = str(proj.get('title', '')).strip()
                 tech = str(proj.get('tech_stack', '')).strip()
-                lines.append(f"{title}" + (f" — {tech}" if tech else ""))
+                lines.append(f"{title}" + (f" - {tech}" if tech else ""))
                 if proj.get('description'):
                     lines.append(str(proj['description']).strip())
                 links = [str(proj.get(k, '')).strip() for k in ('github_link', 'demo_link') if str(proj.get(k, '')).strip()]
@@ -338,11 +364,24 @@ class ResumeBuilder:
                 yr = str(edu.get('graduation_year', '')).strip()
                 gpa = str(edu.get('gpa', '')).strip()
                 meta = ' | '.join(p for p in [school, yr, f"GPA: {gpa}" if gpa else ''] if p)
-                lines.append(f"{deg}" + (f" — {meta}" if meta else ""))
+                lines.append(f"{deg}" + (f" - {meta}" if meta else ""))
 
         skills = [str(s).strip() for s in (resume_data.get('skills') or []) if str(s).strip()]
         if skills:
             lines.extend(['', 'SKILLS', ', '.join(skills)])
+
+        certs = [c for c in (resume_data.get('certifications') or []) if str(c.get('name', c) if isinstance(c, dict) else c).strip()]
+        if certs:
+            lines.extend(['', 'CERTIFICATIONS'])
+            for cert in certs:
+                if isinstance(cert, dict):
+                    cname = str(cert.get('name', '')).strip()
+                    issuer = str(cert.get('issuer', '')).strip()
+                    yr = str(cert.get('year', '')).strip()
+                    meta = ' | '.join(p for p in [issuer, yr] if p)
+                    lines.append(f"{cname}" + (f" - {meta}" if meta else ""))
+                else:
+                    lines.append(str(cert).strip())
 
         return '\n'.join(lines).strip() + '\n'
 
@@ -363,9 +402,10 @@ class ResumeBuilder:
         contact_html = ' &middot; '.join(contact_parts)
         summary = _esc(resume_data.get('summary', '')).strip()
 
-        sections_html = []
+        sections_map = {}
+
         if summary:
-            sections_html.append(f'<section><h2>Professional Summary</h2><p>{summary}</p></section>')
+            sections_map['summary'] = f'<section><h2>Professional Summary</h2><p>{summary}</p></section>'
 
         exp_list = resume_data.get('experience') or []
         if exp_list:
@@ -377,10 +417,10 @@ class ResumeBuilder:
                 desc = _esc(exp.get('description', '')).replace('\n', '<br>')
                 items.append(
                     f'<div class="entry"><div class="entry-head"><strong>{role}</strong>'
-                    f'<span class="muted">{company}{(" · " + dates) if dates else ""}</span></div>'
+                    f'<span class="muted">{company}{(" &middot; " + dates) if dates else ""}</span></div>'
                     f'<p>{desc}</p></div>'
                 )
-            sections_html.append(f'<section><h2>Experience</h2>{"".join(items)}</section>')
+            sections_map['experience'] = f'<section><h2>Experience</h2>{"".join(items)}</section>'
 
         proj_list = resume_data.get('projects') or []
         if proj_list:
@@ -394,13 +434,13 @@ class ResumeBuilder:
                     links.append(_esc(proj.get('github_link', '')))
                 if str(proj.get('demo_link', '')).strip():
                     links.append(_esc(proj.get('demo_link', '')))
-                link_line = f'<div class="muted">{ " | ".join(links) }</div>' if links else ''
+                link_line = f'<div class="muted">{" | ".join(links)}</div>' if links else ''
                 items.append(
                     f'<div class="entry"><div class="entry-head"><strong>{title}</strong>'
                     f'{f"<span class=muted>{tech}</span>" if tech else ""}</div>'
                     f'<p>{desc}</p>{link_line}</div>'
                 )
-            sections_html.append(f'<section><h2>Projects</h2>{"".join(items)}</section>')
+            sections_map['projects'] = f'<section><h2>Projects</h2>{"".join(items)}</section>'
 
         edu_list = resume_data.get('education') or []
         if edu_list:
@@ -410,13 +450,33 @@ class ResumeBuilder:
                 school = _esc(edu.get('school', ''))
                 yr = _esc(edu.get('graduation_year', ''))
                 gpa = _esc(edu.get('gpa', ''))
-                meta = ' · '.join(p for p in [school, yr, f'GPA: {gpa}' if gpa else ''] if p)
+                meta = ' &middot; '.join(p for p in [school, yr, f'GPA: {gpa}' if gpa else ''] if p)
                 items.append(f'<div class="entry"><div class="entry-head"><strong>{deg}</strong><span class="muted">{meta}</span></div></div>')
-            sections_html.append(f'<section><h2>Education</h2>{"".join(items)}</section>')
+            sections_map['education'] = f'<section><h2>Education</h2>{"".join(items)}</section>'
 
         skills = [_esc(s) for s in (resume_data.get('skills') or []) if str(s).strip()]
         if skills:
-            sections_html.append(f'<section><h2>Skills</h2><p>{", ".join(skills)}</p></section>')
+            sections_map['skills'] = f'<section><h2>Skills</h2><p>{", ".join(skills)}</p></section>'
+
+        certs = resume_data.get('certifications') or []
+        cert_items = []
+        for cert in certs:
+            if isinstance(cert, dict):
+                cname = _esc(cert.get('name', '')).strip()
+                if not cname:
+                    continue
+                issuer = _esc(cert.get('issuer', '')).strip()
+                yr = _esc(cert.get('year', '')).strip()
+                meta = ' &middot; '.join(p for p in [issuer, yr] if p)
+                cert_items.append(f'<div class="entry"><div class="entry-head"><strong>{cname}</strong><span class="muted">{meta}</span></div></div>')
+            elif str(cert).strip():
+                cert_items.append(f'<div class="entry"><div class="entry-head"><strong>{_esc(cert).strip()}</strong></div></div>')
+        if cert_items:
+            sections_map['certifications'] = f'<section><h2>Certifications</h2>{"".join(cert_items)}</section>'
+
+        ordered_sections = [
+            sections_map[key] for key in template['sections'] if key in sections_map
+        ]
 
         return f"""<!DOCTYPE html>
 <html lang="en">
@@ -441,7 +501,7 @@ class ResumeBuilder:
     <h1>{name}</h1>
     <div class="contact">{contact_html}</div>
   </header>
-  {"".join(sections_html)}
+  {"".join(ordered_sections)}
 </body>
 </html>"""
 
@@ -467,9 +527,9 @@ class ResumeBuilder:
             suggestions['strengths'].append('Work or internship experience included')
 
         if len(skills) < 8:
-            suggestions['improvements'].append('Expand your skills section to 8–14 role-relevant tools')
+            suggestions['improvements'].append('Expand your skills section to 8-14 role-relevant tools')
         if not projects:
-            suggestions['improvements'].append('Add 1–2 concrete projects with measurable outcomes and repository links')
+            suggestions['improvements'].append('Add 1-2 concrete projects with measurable outcomes and repository links')
         if user_phase == 'college' and not education:
             suggestions['improvements'].append('Include your degree, institution, and expected graduation year')
 
@@ -482,16 +542,176 @@ class ResumeBuilder:
 
 
 def _pdf_escape(text: str) -> str:
-    # Strip non-latin1 chars for standard Type1 Helvetica PDF stream
-    safe = text.encode('latin-1', 'replace').decode('latin-1')
+    clean = _normalize_latin1_punctuation(str(text or ''))
+    safe = clean.encode('latin-1', 'replace').decode('latin-1')
     return safe.replace('\\', '\\\\').replace('(', '\\(').replace(')', '\\)')
 
 
 class ResumePDFGenerator:
-    """Generates genuine, standards-compliant PDF 1.4 documents with zero external dependencies."""
+    """Generates styled, ATS-friendly PDF 1.4 documents honoring template_id.
+
+    Uses ReportLab when installed for crisp typography, accent rules, and multi-page flow;
+    falls back cleanly to a zero-dependency PDF 1.4 writer if ReportLab is unavailable.
+    """
 
     @staticmethod
     def generate_pdf(resume_data: Dict, template_id: str = 'clean') -> BytesIO:
+        template = RESUME_TEMPLATES.get(template_id, RESUME_TEMPLATES['clean'])
+        try:
+            return ResumePDFGenerator._generate_reportlab_pdf(resume_data, template)
+        except Exception:
+            return ResumePDFGenerator._generate_fallback_pdf(resume_data, template)
+
+    @staticmethod
+    def _generate_reportlab_pdf(resume_data: Dict, template: Dict) -> BytesIO:
+        from reportlab.lib.pagesizes import letter
+        from reportlab.lib import colors
+        from reportlab.lib.styles import ParagraphStyle
+        from reportlab.lib.units import inch
+        from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer, HRFlowable
+
+        out = BytesIO()
+        doc = SimpleDocTemplate(
+            out,
+            pagesize=letter,
+            leftMargin=0.68 * inch,
+            rightMargin=0.68 * inch,
+            topMargin=0.62 * inch,
+            bottomMargin=0.62 * inch,
+        )
+
+        accent = colors.HexColor(template['styling']['colors'][0])
+        muted = colors.HexColor(template['styling']['colors'][1])
+        ink = colors.HexColor('#18181B')
+        rule_color = colors.HexColor('#E5E5E0')
+        font_reg = template['styling'].get('pdf_font', 'Helvetica')
+        font_bold = template['styling'].get('pdf_font_bold', 'Helvetica-Bold')
+
+        s_name = ParagraphStyle('Name', fontName=font_bold, fontSize=18, leading=22, textColor=accent, spaceAfter=3)
+        s_contact = ParagraphStyle('Contact', fontName=font_reg, fontSize=9.5, leading=13, textColor=muted, spaceAfter=6)
+        s_h2 = ParagraphStyle('H2', fontName=font_bold, fontSize=10, leading=14, textColor=accent, spaceBefore=10, spaceAfter=3)
+        s_entry = ParagraphStyle('Entry', fontName=font_bold, fontSize=10, leading=13.5, textColor=ink, spaceBefore=4, spaceAfter=1)
+        s_meta = ParagraphStyle('Meta', fontName=font_reg, fontSize=9, leading=12, textColor=muted, spaceAfter=2)
+        s_body = ParagraphStyle('Body', fontName=font_reg, fontSize=9.8, leading=13.8, textColor=ink, spaceAfter=4)
+
+        def p_text(val: str) -> str:
+            return _esc(_normalize_latin1_punctuation(str(val or ''))).replace('\n', '<br/>')
+
+        personal = resume_data.get('personal', {}) or {}
+        name = str(personal.get('full_name', '')).strip() or 'Your Name'
+        contact_parts = [
+            str(personal.get(k, '')).strip()
+            for k in ('email', 'phone', 'location', 'linkedin', 'website')
+            if str(personal.get(k, '')).strip()
+        ]
+
+        story = [Paragraph(p_text(name), s_name)]
+        if contact_parts:
+            story.append(Paragraph(p_text(' | '.join(contact_parts)), s_contact))
+        story.append(HRFlowable(width='100%', thickness=1.5, color=accent, spaceBefore=2, spaceAfter=6))
+
+        def add_section_heading(title: str):
+            story.append(Paragraph(p_text(title.upper()), s_h2))
+            story.append(HRFlowable(width='100%', thickness=0.6, color=rule_color, spaceBefore=0, spaceAfter=5))
+
+        builders = {}
+
+        summary = str(resume_data.get('summary', '')).strip()
+        if summary:
+            def _build_summary():
+                add_section_heading('Professional Summary')
+                story.append(Paragraph(p_text(summary), s_body))
+            builders['summary'] = _build_summary
+
+        exp_list = resume_data.get('experience') or []
+        if exp_list:
+            def _build_exp():
+                add_section_heading('Experience')
+                for exp in exp_list:
+                    role = str(exp.get('job_title', '')).strip()
+                    company = str(exp.get('company', '')).strip()
+                    dates = ' - '.join(p for p in [str(exp.get('start_date', '')).strip(), str(exp.get('end_date', '')).strip()] if p)
+                    head = f"{role} | {company}" if (role and company) else (role or company)
+                    if head:
+                        story.append(Paragraph(p_text(head), s_entry))
+                    if dates:
+                        story.append(Paragraph(p_text(dates), s_meta))
+                    if exp.get('description'):
+                        story.append(Paragraph(p_text(exp['description'].strip()), s_body))
+            builders['experience'] = _build_exp
+
+        proj_list = resume_data.get('projects') or []
+        if proj_list:
+            def _build_proj():
+                add_section_heading('Projects')
+                for proj in proj_list:
+                    title = str(proj.get('title', '')).strip()
+                    tech = str(proj.get('tech_stack', '')).strip()
+                    head = f"{title} - {tech}" if (title and tech) else (title or tech)
+                    if head:
+                        story.append(Paragraph(p_text(head), s_entry))
+                    if proj.get('description'):
+                        story.append(Paragraph(p_text(proj['description'].strip()), s_body))
+                    links = [str(proj.get(k, '')).strip() for k in ('github_link', 'demo_link') if str(proj.get(k, '')).strip()]
+                    if links:
+                        story.append(Paragraph(p_text(' | '.join(links)), s_meta))
+            builders['projects'] = _build_proj
+
+        edu_list = resume_data.get('education') or []
+        if edu_list:
+            def _build_edu():
+                add_section_heading('Education')
+                for edu in edu_list:
+                    deg = ' in '.join(p for p in [str(edu.get('degree', '')).strip(), str(edu.get('major', '')).strip()] if p)
+                    school = str(edu.get('school', '')).strip()
+                    yr = str(edu.get('graduation_year', '')).strip()
+                    gpa = str(edu.get('gpa', '')).strip()
+                    meta = ' | '.join(p for p in [school, yr, f"GPA: {gpa}" if gpa else ''] if p)
+                    if deg:
+                        story.append(Paragraph(p_text(deg), s_entry))
+                    if meta:
+                        story.append(Paragraph(p_text(meta), s_meta))
+            builders['education'] = _build_edu
+
+        skills = [str(s).strip() for s in (resume_data.get('skills') or []) if str(s).strip()]
+        if skills:
+            def _build_skills():
+                add_section_heading('Skills')
+                story.append(Paragraph(p_text(', '.join(skills)), s_body))
+            builders['skills'] = _build_skills
+
+        certs = resume_data.get('certifications') or []
+        if certs:
+            def _build_certs():
+                items = []
+                for cert in certs:
+                    if isinstance(cert, dict):
+                        cname = str(cert.get('name', '')).strip()
+                        if not cname:
+                            continue
+                        meta = ' | '.join(p for p in [str(cert.get('issuer', '')).strip(), str(cert.get('year', '')).strip()] if p)
+                        items.append((cname, meta))
+                    elif str(cert).strip():
+                        items.append((str(cert).strip(), ''))
+                if items:
+                    add_section_heading('Certifications')
+                    for cname, meta in items:
+                        story.append(Paragraph(p_text(cname), s_entry))
+                        if meta:
+                            story.append(Paragraph(p_text(meta), s_meta))
+            builders['certifications'] = _build_certs
+
+        for sec_key in template['sections']:
+            if sec_key in builders:
+                builders[sec_key]()
+
+        story.append(Spacer(1, 2))
+        doc.build(story)
+        out.seek(0)
+        return out
+
+    @staticmethod
+    def _generate_fallback_pdf(resume_data: Dict, template: Dict) -> BytesIO:
         plain = ResumeBuilder.export_to_text(resume_data)
         raw_lines = []
         for line in plain.splitlines():
@@ -504,9 +724,11 @@ class ResumePDFGenerator:
                 line = line[cut:].lstrip()
             raw_lines.append(line)
 
-        # Paginate lines (~48 lines per US Letter page)
         per_page = 48
         pages_lines = [raw_lines[i:i + per_page] for i in range(0, max(1, len(raw_lines)), per_page)]
+
+        font_reg_name = template['styling'].get('pdf_font', 'Helvetica')
+        font_bold_name = template['styling'].get('pdf_font_bold', 'Helvetica-Bold')
 
         objects = []
 
@@ -514,12 +736,10 @@ class ResumePDFGenerator:
             objects.append(content)
             return len(objects)
 
-        # Object 1: Catalog, Object 2: Pages (placeholder, filled after page objs)
         add_obj(b"<< /Type /Catalog /Pages 2 0 R >>")
-        add_obj(b"")  # placeholder for Pages
-        # Object 3 & 4: Regular and Bold Helvetica fonts
-        font_reg = add_obj(b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>")
-        font_bold = add_obj(b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>")
+        add_obj(b"")
+        font_reg = add_obj(f"<< /Type /Font /Subtype /Type1 /BaseFont /{font_reg_name} >>".encode('latin-1'))
+        font_bold = add_obj(f"<< /Type /Font /Subtype /Type1 /BaseFont /{font_bold_name} >>".encode('latin-1'))
 
         page_ids = []
         for p_lines in pages_lines:

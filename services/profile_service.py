@@ -1,6 +1,6 @@
 """Unified user profile service (prevents data loss and bridges workspace + guidance profiles)."""
 import json
-from datetime import datetime
+from datetime import datetime, timezone
 
 
 def get_user_profile(user_id):
@@ -56,7 +56,7 @@ def update_user_profile(user_id, profile_data):
 
     db = get_db()
     uid = str(user_id)
-    now = datetime.utcnow().isoformat()
+    now = datetime.now(timezone.utc).isoformat()
     profile_data = profile_data or {}
 
     # Handle resume_data updates separately so they never wipe user_profiles!
@@ -170,11 +170,13 @@ def _save_resume_data(db, uid, resume_data, now):
     recommendations = resume_data.get('recommendations') or []
     target_role = resume_data.get('target_role') or resume_data.get('professional_level') or ''
 
+    score_parts = resume_data.get('score_parts')
+    score_parts_json = json.dumps(score_parts) if score_parts is not None else None
     db.execute(
         '''INSERT INTO quick_analyses
            (user_id, resume_text, target_role, ats_score, overall_score,
-            skills_found, recommendations, created_at)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?)''',
+            skills_found, recommendations, score_parts_json, created_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)''',
         (
             uid,
             str(resume_data.get('resume_text', ''))[:5000],
@@ -183,6 +185,7 @@ def _save_resume_data(db, uid, resume_data, now):
             overall_score,
             json.dumps(skills_found),
             json.dumps(recommendations),
+            score_parts_json,
             now,
         )
     )

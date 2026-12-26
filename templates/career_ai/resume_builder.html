@@ -17,6 +17,10 @@
         <option value="{{ d.id }}" {% if draft and d.id == draft.id %}selected{% endif %}>{{ d.title }}</option>
       {% endfor %}
     </select>
+    {% if has_latest_resume %}
+      <button type="button" id="import-lab-btn" class="btn btn-secondary btn-sm">Import skills</button>
+    {% endif %}
+    <button type="button" id="check-in-lab-btn" class="btn btn-secondary btn-sm">Score in Resume Lab</button>
     <button type="button" id="save-draft-btn" class="btn btn-secondary btn-sm">Save draft</button>
     <button type="button" id="export-pdf-btn" class="btn btn-primary btn-sm">{{ icon('download', 'icon icon-sm') }} Download PDF</button>
   </div>
@@ -84,9 +88,13 @@
     </div>
 
     <div class="card">
-      <div class="form-group" style="margin-bottom:0;">
+      <div class="form-group">
         <label class="form-label" for="p-skills">5. Skills (comma-separated)</label>
         <input type="text" id="p-skills" class="form-input live-field" placeholder="Python, SQL, Git, React, REST APIs, Docker">
+      </div>
+      <div class="form-group" style="margin-bottom:0;">
+        <label class="form-label" for="p-certs">6. Certifications (optional, one per line)</label>
+        <textarea id="p-certs" class="form-textarea form-textarea-compact live-field" placeholder="AWS Cloud Practitioner&#10;Google Data Analytics Certificate"></textarea>
       </div>
     </div>
   </div>
@@ -149,6 +157,8 @@ document.addEventListener('DOMContentLoaded', function() {
   state.data.projects = state.data.projects || [];
   state.data.education = state.data.education || [];
   state.data.skills = state.data.skills || [];
+  state.data.certifications = state.data.certifications || [];
+  let isDirty = false;
 
   const $ = id => document.getElementById(id);
 
@@ -162,6 +172,7 @@ document.addEventListener('DOMContentLoaded', function() {
     $('p-linkedin').value = state.data.personal.linkedin || state.data.personal.website || '';
     $('p-summary').value = state.data.summary || '';
     $('p-skills').value = (state.data.skills || []).join(', ');
+    $('p-certs').value = (state.data.certifications || []).map(c => typeof c === 'string' ? c : (c.name || '')).filter(Boolean).join('\n');
     renderDynamicLists();
     schedulePreview();
   }
@@ -179,6 +190,7 @@ document.addEventListener('DOMContentLoaded', function() {
     };
     state.data.summary = $('p-summary').value.trim();
     state.data.skills = $('p-skills').value.split(',').map(s => s.trim()).filter(Boolean);
+    state.data.certifications = $('p-certs').value.split('\n').map(s => s.trim()).filter(Boolean);
     return state;
   }
 
@@ -347,6 +359,7 @@ document.addEventListener('DOMContentLoaded', function() {
 
   let previewTimer = null;
   function schedulePreview() {
+    isDirty = true;
     clearTimeout(previewTimer);
     previewTimer = setTimeout(refreshPreview, 220);
   }
@@ -402,6 +415,7 @@ document.addEventListener('DOMContentLoaded', function() {
     });
     if (res.success) {
       state.id = res.id;
+      isDirty = false;
       CA.toast('Draft saved to your account.', 'success');
     } else {
       CA.toast(res.error || 'Could not save draft.', 'error');
@@ -432,6 +446,63 @@ document.addEventListener('DOMContentLoaded', function() {
   $('export-pdf-btn').addEventListener('click', () => downloadExport('pdf'));
   $('export-txt-btn').addEventListener('click', () => downloadExport('txt'));
   $('export-html-btn').addEventListener('click', () => downloadExport('html'));
+
+
+  window.addEventListener('beforeunload', function (e) {
+    if (isDirty) {
+      e.preventDefault();
+      e.returnValue = '';
+    }
+  });
+
+  const importBtn = $('import-lab-btn');
+  if (importBtn) {
+    importBtn.addEventListener('click', async function () {
+      const res = await CA.apiJson('/app/resume-builder/import-latest', { method: 'GET' });
+      if (res && res.success && Array.isArray(res.skills) && res.skills.length) {
+        const merged = Array.from(new Set([...(state.data.skills || []), ...res.skills]));
+        state.data.skills = merged;
+        $('p-skills').value = merged.join(', ');
+        schedulePreview();
+        CA.toast('Imported ' + res.skills.length + ' skills from your latest Resume Lab check.', 'success');
+      } else {
+        CA.toast((res && res.error) || 'No skills found to import yet.', 'info');
+      }
+    });
+  }
+
+  const checkLabBtn = $('check-in-lab-btn');
+  if (checkLabBtn) {
+    checkLabBtn.addEventListener('click', async function () {
+      collectData();
+      checkLabBtn.disabled = true;
+      checkLabBtn.textContent = 'Scoring...';
+      try {
+        const txtResp = await fetch('/app/resume-builder/export', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'X-CSRFToken': CA.csrfToken() },
+          body: JSON.stringify({ data: state.data, template_id: state.template_id, format: 'txt' })
+        });
+        const plainText = await txtResp.text();
+        if (!plainText || plainText.trim().length < 40) {
+          CA.toast('Add more details before scoring in Resume Lab.', 'info');
+          return;
+        }
+        const fd = new FormData();
+        fd.append('resume_text', plainText);
+        const scoreRes = await CA.apiJson('/app/resume-lab/analyze-text', { method: 'POST', body: fd });
+        if (scoreRes && scoreRes.success && scoreRes.result) {
+          const score = scoreRes.result.ats_score;
+          CA.toast('Draft scored ' + score + ' out of 100 in Resume Lab.', 'success');
+        } else {
+          CA.toast((scoreRes && scoreRes.error) || 'Could not score draft.', 'error');
+        }
+      } finally {
+        checkLabBtn.disabled = false;
+        checkLabBtn.textContent = 'Score in Resume Lab';
+      }
+    });
+  }
 
   syncInputsFromState();
 });

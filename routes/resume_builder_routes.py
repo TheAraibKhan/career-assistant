@@ -1,13 +1,13 @@
-"""Resume Builder routes - Interactive builder with SQLite draft persistence and real PDF/HTML/TXT export."""
+"""Resume Builder routes - Interactive builder with SQLite draft persistence and styled PDF/HTML/TXT export."""
 import json
 import secrets
-from datetime import datetime
-from io import BytesIO
-from flask import Blueprint, render_template, request, jsonify, Response, send_file, redirect, url_for
+from datetime import datetime, timezone
+from flask import Blueprint, render_template, request, jsonify, Response, send_file
 from services.resume_builder_service import (
     ResumeBuilder, ResumeFieldValidator, ResumePDFGenerator, RESUME_TEMPLATES
 )
 from services.auth_service import login_required, get_authenticated_user_id, get_user_by_id, get_safe_user_dict
+from repositories import guide_repository
 from database.db import get_db
 
 resume_builder_bp = Blueprint('resume_builder', __name__, url_prefix='/app/resume-builder')
@@ -42,7 +42,7 @@ def builder():
     user_id = get_authenticated_user_id()
     user_row = get_user_by_id(user_id)
     user_dict = get_safe_user_dict(user_row) or {}
-    profile_user = user_dict  # distinct name avoids UnboundLocalError with resume personal dict
+    profile_user = user_dict
 
     drafts = _load_drafts(user_id)
     requested_id = request.args.get('draft')
@@ -58,6 +58,8 @@ def builder():
         if profile_user.get('career_interest'):
             active_draft['data']['summary'] = f"Aspiring {profile_user['career_interest']} focused on building reliable, measurable work."
 
+    latest_resume = guide_repository.get_latest_resume(str(user_id))
+
     return render_template(
         'career_ai/resume_builder.html',
         templates=ResumeBuilder.get_templates(),
@@ -65,7 +67,23 @@ def builder():
         draft=active_draft,
         drafts=drafts,
         prefill_user=profile_user,
+        has_latest_resume=latest_resume is not None,
     )
+
+
+@resume_builder_bp.route('/import-latest', methods=['GET'])
+@login_required
+def import_latest_resume():
+    """Return skills and target role from the user's latest Resume Lab check."""
+    uid = str(get_authenticated_user_id())
+    latest = guide_repository.get_latest_resume(uid)
+    if not latest:
+        return jsonify({'success': False, 'error': 'No checked resume found yet. Check a resume in Resume Lab first.'}), 404
+    return jsonify({
+        'success': True,
+        'skills': latest.get('skills_found', []),
+        'target_role': latest.get('target_role', ''),
+    })
 
 
 @resume_builder_bp.route('/validate', methods=['POST'])
@@ -119,7 +137,7 @@ def save_draft():
     draft_id = str(body.get('id') or '').strip()
 
     db = get_db()
-    now = datetime.utcnow().isoformat()
+    now = datetime.now(timezone.utc).isoformat()
     if not draft_id or draft_id.startswith('resume_'):
         draft_id = f"draft_{secrets.token_hex(6)}"
 

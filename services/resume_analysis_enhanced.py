@@ -12,15 +12,19 @@ Critical improvements:
 
 import os
 import json
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Dict, List, Optional, Tuple
 from database.db import get_db
 
 try:
-    from PyPDF2 import PdfReader
+    from pypdf import PdfReader
     PDF_AVAILABLE = True
 except ImportError:
-    PDF_AVAILABLE = False
+    try:
+        from PyPDF2 import PdfReader
+        PDF_AVAILABLE = True
+    except ImportError:
+        PDF_AVAILABLE = False
 
 try:
     from docx import Document
@@ -355,7 +359,7 @@ class ResumeAnalyzer:
         """Save resume analysis to database safely."""
         try:
             db = get_db()
-            now = datetime.utcnow().isoformat()
+            now = datetime.now(timezone.utc).isoformat()
             
             db.execute('''
                 INSERT OR REPLACE INTO resume_health

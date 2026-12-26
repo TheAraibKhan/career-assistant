@@ -466,6 +466,123 @@ def score_ats(text: str, target_role: str = "Software Engineer") -> Dict:
     if words < 200:
         suggestions.append('Resume is very brief — add 1–2 detailed projects or work bullets.')
 
+    # --- Deterministic deep analysis (real line-level evidence, zero guesses) ---
+    metric_re = re.compile(r'\d+[%xKMB+]|\$\d+|\d+\s*(users|ms|sec|seconds|minutes|hours|days|weeks|months|projects|clients|teams|requests|percent)', re.I)
+    weak_openers = [
+        'helped with', 'helped to', 'responsible for', 'worked on', 'assisted with',
+        'assisted in', 'tasked with', 'involved in', 'participated in', 'duties included',
+        'in charge of', 'handled', 'tried to',
+    ]
+    filler_catalog = weak_openers + [
+        'team player', 'hardworking', 'hard-working', 'detail-oriented', 'self-starter',
+        'go-getter', 'synergy', 'passionate about', 'results-driven', 'think outside the box',
+        'fast learner', 'motivated individual',
+    ]
+    strong_set = set(action_verbs + [
+        'architected', 'launched', 'delivered', 'streamlined', 'refactored', 'migrated',
+        'scaled', 'resolved', 'engineered', 'authored', 'spearheaded', 'published',
+        'accelerated', 'eliminated', 'integrated', 'maintained', 'tested', 'configured',
+    ])
+
+    bullet_analysis = []
+    bullet_word_counts = []
+    for bl in bullet_lines[:10]:
+        cleaned = re.sub(r'^[-•*▪●]+\s*', '', bl).strip()
+        if not cleaned:
+            continue
+        bw = len(cleaned.split())
+        bullet_word_counts.append(bw)
+        cl = cleaned.lower()
+        first_word = re.sub(r'[^a-z]', '', cl.split()[0]) if cl.split() else ''
+        b_has_metric = bool(metric_re.search(cleaned))
+        b_weak = next((p for p in weak_openers if cl.startswith(p) or (' ' + p + ' ') in (' ' + cl[:40] + ' ')), None)
+        b_strong_verb = (first_word in strong_set) and not b_weak
+        b_too_long = bw > 28
+        if b_weak:
+            status = 'weak_verb'
+            note = f'Starts with "{b_weak}" — replace with a direct action verb.'
+        elif not b_has_metric:
+            status = 'needs_metric'
+            note = 'Add a number (%, count, latency, or time saved) to show impact.'
+        elif b_too_long:
+            status = 'too_long'
+            note = f'{bw} words — tighten to under 28 words for faster scanning.'
+        elif not b_strong_verb:
+            status = 'weak_verb'
+            note = 'Open with a stronger verb such as Built, Reduced, or Automated.'
+        else:
+            status = 'strong'
+            note = 'Clear opener, strong verb, and measurable outcome.'
+        bullet_analysis.append({
+            'text': cleaned[:170] + ('...' if len(cleaned) > 170 else ''),
+            'word_count': bw,
+            'has_metric': b_has_metric,
+            'has_strong_verb': b_strong_verb,
+            'weak_opener': b_weak,
+            'too_long': b_too_long,
+            'status': status,
+            'note': note,
+        })
+
+    # Contact completeness check
+    has_email = bool(re.search(r'[\w\.-]+@[\w\.-]+\.\w+', raw))
+    has_phone = bool(re.search(r'\+?\d[\d\s\-()]{7,}\d', raw))
+    has_linkedin = bool(re.search(r'linkedin\.com/in/|\blinkedin\b', lower))
+    has_github = bool(re.search(r'github\.com/|\bgithub\b|\bportfolio\b', lower))
+    contact_checks = [
+        {'key': 'email', 'label': 'Email address', 'found': has_email},
+        {'key': 'phone', 'label': 'Phone number', 'found': has_phone},
+        {'key': 'linkedin', 'label': 'LinkedIn', 'found': has_linkedin},
+        {'key': 'github', 'label': 'GitHub or portfolio', 'found': has_github},
+    ]
+
+    # Repeated action verbs (>= 2 occurrences)
+    repeated_verbs = []
+    for v in sorted(strong_set):
+        cnt = len(re.findall(r'\b' + re.escape(v) + r'\b', lower))
+        if cnt >= 2:
+            repeated_verbs.append({'verb': v, 'count': cnt})
+    repeated_verbs.sort(key=lambda x: (-x['count'], x['verb']))
+    repeated_verbs = repeated_verbs[:6]
+
+    # First-person pronouns (typically avoided in formal resumes)
+    pronouns_found = []
+    for pr in ['i', 'my', 'me', 'we', 'our']:
+        cnt = len(re.findall(r'\b' + pr + r'\b', lower))
+        if cnt > 0:
+            pronouns_found.append({'word': pr, 'count': cnt})
+
+    # Filler & cliché phrases
+    filler_phrases = [p for p in filler_catalog if re.search(r'\b' + re.escape(p) + r'\b', lower)]
+
+    avg_bullet_words = round(sum(bullet_word_counts) / len(bullet_word_counts)) if bullet_word_counts else 0
+    if words <= 550:
+        est_pages = '1 page'
+    elif words <= 1050:
+        est_pages = '1 to 2 pages'
+    else:
+        est_pages = '2+ pages'
+
+    deep_analysis = {
+        'contact_checks': contact_checks,
+        'bullet_analysis': bullet_analysis,
+        'repeated_verbs': repeated_verbs,
+        'pronouns_found': pronouns_found,
+        'filler_phrases': filler_phrases[:8],
+        'avg_bullet_words': avg_bullet_words,
+        'estimated_pages': est_pages,
+    }
+
+    if repeated_verbs:
+        top_v = repeated_verbs[0]
+        suggestions.append(f'Vary repeated verb "{top_v["verb"]}" (used {top_v["count"]} times).')
+    if pronouns_found:
+        suggestions.append('Remove first-person pronouns (I, my, we) so bullets stay concise.')
+    if filler_phrases:
+        suggestions.append(f'Replace vague phrases such as "{filler_phrases[0]}" with concrete results.')
+    if not has_linkedin and not has_github:
+        suggestions.append('Add a LinkedIn or GitHub link in your contact header.')
+
     grade = 'Excellent' if total >= 80 else ('Good' if total >= 65 else ('Needs Work' if total >= 45 else 'Critical'))
     return {
         'ats_score': total,
@@ -484,6 +601,7 @@ def score_ats(text: str, target_role: str = "Software Engineer") -> Dict:
         'has_quantified_metrics': has_metrics,
         'bullet_count': len(bullet_lines),
         'suggestions': suggestions,
+        'deep_analysis': deep_analysis,
     }
 
 

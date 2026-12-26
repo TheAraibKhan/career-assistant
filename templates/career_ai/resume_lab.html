@@ -51,6 +51,17 @@
           </div>
 
           <div class="form-group">
+            <label class="form-label" for="job-description">Job description to match (optional)</label>
+            <textarea
+              id="job-description"
+              name="job_description"
+              class="form-textarea form-textarea-compact"
+              placeholder="Paste a real job posting to compare its keywords against your resume..."
+            ></textarea>
+            <span class="form-hint">We highlight terms from the posting that appear in or are missing from your resume.</span>
+          </div>
+
+          <div class="form-group">
             <label class="form-label" for="resume-text">Or paste resume text</label>
             <textarea
               id="resume-text"
@@ -99,7 +110,55 @@
           <h3 class="report-subhead">Checklist</h3>
           <ul class="editor-checklist" id="report-checklist"></ul>
 
-          <h3 class="report-subhead">Fixes</h3>
+          <div id="jd-match-section" class="jd-match-box" hidden>
+            <div class="jd-match-head">
+              <h3 class="report-subhead">Job posting match</h3>
+              <span class="badge badge-accent tabular" id="jd-match-pct">0%</span>
+            </div>
+            <div class="jd-match-group">
+              <span class="jd-match-label">Matched terms</span>
+              <ul class="chips" id="jd-matched-list"></ul>
+            </div>
+            <div class="jd-match-group">
+              <span class="jd-match-label">Missing terms</span>
+              <ul class="chips" id="jd-missing-list"></ul>
+            </div>
+          </div>
+
+          <div class="deep-section" id="deep-readability" hidden>
+            <h3 class="report-subhead">Readability &amp; length</h3>
+            <div class="deep-meta-row">
+              <div class="deep-stat">
+                <span class="deep-stat-label">Estimated length</span>
+                <span class="deep-stat-val" id="deep-est-pages">—</span>
+              </div>
+              <div class="deep-stat">
+                <span class="deep-stat-label">Avg bullet length</span>
+                <span class="deep-stat-val" id="deep-avg-bullet">—</span>
+              </div>
+              <div class="deep-stat">
+                <span class="deep-stat-label">Bullets checked</span>
+                <span class="deep-stat-val" id="deep-bullet-total">—</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="deep-section" id="deep-contact-section" hidden>
+            <h3 class="report-subhead">Contact completeness</h3>
+            <ul class="contact-grid" id="deep-contact-list"></ul>
+          </div>
+
+          <div class="deep-section" id="deep-bullets-section" hidden>
+            <h3 class="report-subhead">Bullet-by-bullet check</h3>
+            <ul class="bullet-audit-list" id="deep-bullet-list"></ul>
+          </div>
+
+          <div class="deep-section" id="deep-hygiene-section" hidden>
+            <h3 class="report-subhead">Writing &amp; repetition flags</h3>
+            <ul class="hygiene-list" id="deep-hygiene-list"></ul>
+          </div>
+
+          <h3 class="report-subhead" style="margin-top:22px;">Fixes</h3>
           <ol class="fix-list" id="report-fixes"></ol>
         </article>
       </div>
@@ -120,6 +179,7 @@
   var filenameEl = document.getElementById('tray-filename');
   var textInput = document.getElementById('resume-text');
   var roleSelect = document.getElementById('target-role');
+  var jdInput = document.getElementById('job-description');
   var submitBtn = document.getElementById('check-submit-btn');
   var errorBox = document.getElementById('check-error');
   var emptyBox = document.getElementById('report-empty');
@@ -304,6 +364,118 @@
       fixesEl.appendChild(li);
     }
 
+    // Render deterministic deep analysis (pure DOM, zero innerHTML)
+    var deep = details.deep_analysis || null;
+    var readSec = document.getElementById('deep-readability');
+    var contactSec = document.getElementById('deep-contact-section');
+    var bulletsSec = document.getElementById('deep-bullets-section');
+    var hygieneSec = document.getElementById('deep-hygiene-section');
+
+    if (deep) {
+      if (readSec) {
+        document.getElementById('deep-est-pages').textContent = String(deep.estimated_pages || '—');
+        document.getElementById('deep-avg-bullet').textContent = deep.avg_bullet_words ? (deep.avg_bullet_words + ' words') : 'No bullets';
+        document.getElementById('deep-bullet-total').textContent = String(bulletCount);
+        readSec.hidden = false;
+      }
+
+      if (contactSec && Array.isArray(deep.contact_checks)) {
+        var cList = document.getElementById('deep-contact-list');
+        while (cList.firstChild) cList.removeChild(cList.firstChild);
+        deep.contact_checks.forEach(function (item) {
+          var li = document.createElement('li');
+          li.className = 'contact-item';
+          var label = document.createElement('span');
+          label.textContent = String(item.label || '');
+          var st = document.createElement('span');
+          st.className = 'editor-status ' + (item.found ? 'status-found' : 'status-missing');
+          st.textContent = item.found ? 'Found' : 'Missing';
+          li.appendChild(label);
+          li.appendChild(st);
+          cList.appendChild(li);
+        });
+        contactSec.hidden = false;
+      }
+
+      if (bulletsSec) {
+        var bList = document.getElementById('deep-bullet-list');
+        while (bList.firstChild) bList.removeChild(bList.firstChild);
+        var audited = Array.isArray(deep.bullet_analysis) ? deep.bullet_analysis : [];
+        if (audited.length) {
+          var badgeMap = {
+            strong: ['Strong', 'is-strong'],
+            needs_metric: ['Add a number', 'is-metric'],
+            weak_verb: ['Stronger verb', 'is-warn'],
+            too_long: ['Too long', 'is-warn']
+          };
+          audited.forEach(function (b) {
+            var li = document.createElement('li');
+            li.className = 'bullet-audit-item status-' + String(b.status || 'needs_metric');
+
+            var top = document.createElement('div');
+            top.className = 'bullet-audit-top';
+            var meta = badgeMap[b.status] || ['Check', 'is-metric'];
+            var badge = document.createElement('span');
+            badge.className = 'bullet-badge ' + meta[1];
+            badge.textContent = meta[0];
+            var wc = document.createElement('span');
+            wc.className = 'bullet-wc';
+            wc.textContent = String(b.word_count || 0) + ' words';
+            top.appendChild(badge);
+            top.appendChild(wc);
+
+            var quote = document.createElement('p');
+            quote.className = 'bullet-quote';
+            quote.textContent = String(b.text || '');
+
+            var note = document.createElement('p');
+            note.className = 'bullet-note';
+            note.textContent = String(b.note || '');
+
+            li.appendChild(top);
+            li.appendChild(quote);
+            li.appendChild(note);
+            bList.appendChild(li);
+          });
+          bulletsSec.hidden = false;
+        } else {
+          bulletsSec.hidden = true;
+        }
+      }
+
+      if (hygieneSec) {
+        var hList = document.getElementById('deep-hygiene-list');
+        while (hList.firstChild) hList.removeChild(hList.firstChild);
+        var flags = [];
+        if (Array.isArray(deep.repeated_verbs) && deep.repeated_verbs.length) {
+          var rvText = deep.repeated_verbs.map(function (r) { return r.verb + ' (' + r.count + 'x)'; }).join(', ');
+          flags.push('Repeated action verbs: ' + rvText + '.');
+        }
+        if (Array.isArray(deep.pronouns_found) && deep.pronouns_found.length) {
+          var prText = deep.pronouns_found.map(function (x) { return '"' + x.word + '" (' + x.count + 'x)'; }).join(', ');
+          flags.push('First-person pronouns detected: ' + prText + '.');
+        }
+        if (Array.isArray(deep.filler_phrases) && deep.filler_phrases.length) {
+          flags.push('Weak or cliché phrases: ' + deep.filler_phrases.join(', ') + '.');
+        }
+        if (!flags.length) {
+          flags.push('No repeated verbs, first-person pronouns, or common cliché phrases detected.');
+        }
+        flags.forEach(function (msg) {
+          var li = document.createElement('li');
+          li.className = 'hygiene-item';
+          li.textContent = msg;
+          hList.appendChild(li);
+        });
+        hygieneSec.hidden = false;
+      }
+    } else {
+      if (readSec) readSec.hidden = true;
+      if (contactSec) contactSec.hidden = true;
+      if (bulletsSec) bulletsSec.hidden = true;
+      if (hygieneSec) hygieneSec.hidden = true;
+    }
+
     emptyBox.hidden = true;
     reportSheet.hidden = false;
 
@@ -343,6 +515,10 @@
       if (targetRole) {
         fd.append('target_role', targetRole);
       }
+      var jdText = jdInput ? jdInput.value.trim() : '';
+      if (jdText) {
+        fd.append('job_description', jdText);
+      }
 
       var res = await window.CA.apiJson(endpoint, { method: 'POST', body: fd });
       if (!res || !res.success) {
@@ -353,6 +529,42 @@
       var payload = res.result || res;
       var details = payload.ats_details || payload;
       var rendered = renderEditorReport(details);
+      var jdSec = document.getElementById('jd-match-section');
+      if (jdSec && payload.jd_match) {
+        var jm = payload.jd_match;
+        document.getElementById('jd-match-pct').textContent = String(jm.match_percentage || 0) + '% match';
+        var mList = document.getElementById('jd-matched-list');
+        var xList = document.getElementById('jd-missing-list');
+        while (mList.firstChild) mList.removeChild(mList.firstChild);
+        while (xList.firstChild) xList.removeChild(xList.firstChild);
+        (jm.matched_keywords || []).forEach(function (kw) {
+          var li = document.createElement('li');
+          li.className = 'chip chip-matched';
+          li.textContent = kw;
+          mList.appendChild(li);
+        });
+        if (!(jm.matched_keywords || []).length) {
+          var emptyM = document.createElement('li');
+          emptyM.className = 'chip';
+          emptyM.textContent = 'None detected yet';
+          mList.appendChild(emptyM);
+        }
+        (jm.missing_keywords || []).forEach(function (kw) {
+          var li = document.createElement('li');
+          li.className = 'chip chip-missing';
+          li.textContent = kw;
+          xList.appendChild(li);
+        });
+        if (!(jm.missing_keywords || []).length) {
+          var emptyX = document.createElement('li');
+          emptyX.className = 'chip chip-matched';
+          emptyX.textContent = 'All key terms covered';
+          xList.appendChild(emptyX);
+        }
+        jdSec.hidden = false;
+      } else if (jdSec) {
+        jdSec.hidden = true;
+      }
 
       // Save check to per-user history (newest first) so Dashboard displays real checks
       var uid = root ? root.getAttribute('data-user-id') : '';

@@ -3,7 +3,7 @@
 Rules live in services/guide_rules.py. Job data lives in services/catalog.py.
 SQL lives in repositories/guide_repository.py.
 """
-from datetime import datetime
+from datetime import datetime, timezone
 
 from repositories import guide_repository as repo
 from services import catalog, guide_rules
@@ -12,8 +12,9 @@ from services.ats_scorer import score_ats
 HOURS_MIN = 1
 HOURS_MAX = 40
 
+
 def _now():
-    return datetime.utcnow().isoformat()
+    return datetime.now(timezone.utc).isoformat()
 
 
 def validate_profile(role_id, skills, hours):
@@ -72,9 +73,11 @@ def set_task_done(uid, code, done):
     return repo.set_task_done(uid, code, bool(done), _now())
 
 
-def _score_parts(resume_text):
-    """Points for each part of the score, from score_ats(). The formula is unchanged."""
-    return [dict(part) for part in score_ats(resume_text).get('parts', [])]
+def _score_parts(latest):
+    """Return cached score parts if stored, else compute from score_ats()."""
+    if latest.get('score_parts'):
+        return [dict(part) for part in latest['score_parts']]
+    return [dict(part) for part in score_ats(latest.get('resume_text', '')).get('parts', [])]
 
 
 def snapshot(uid):
@@ -99,7 +102,7 @@ def snapshot(uid):
         next_task_title=unfinished[0]['title'] if unfinished else '',
     )
 
-    parts = _score_parts(latest['resume_text']) if latest else []
+    parts = _score_parts(latest) if latest else []
     role = catalog.get_role(profile['role']) if profile else None
 
     return {
@@ -110,7 +113,14 @@ def snapshot(uid):
         'hours_per_week': hours,
         'ticked_skills': profile['skills'] if profile else [],
         'have': have,
-        'gaps': [{'skill': s, 'build_idea': catalog.build_idea(s)} for s in gap_list],
+        'gaps': [
+            {
+                'skill': s,
+                'build_idea': catalog.build_idea(s),
+                'resource': catalog.learning_resource(s),
+            }
+            for s in gap_list
+        ],
         'tasks': tasks,
         'done_count': len(finished),
         'total_count': len(tasks),

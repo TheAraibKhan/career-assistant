@@ -5,7 +5,7 @@ tested on its own. services/plan_service.py loads the data and calls these.
 """
 import re
 
-from services.catalog import build_idea, role_skills, all_skills
+from services.catalog import build_idea, role_skills, all_skills, skill_aliases
 
 GAP_LIMIT = 3
 TASKS_PER_GAP = 3
@@ -40,13 +40,16 @@ def tasks_for_skill(skill):
 
 
 def resume_mentions(resume_text, skills):
-    """Skills named in the resume. Whole words only, ignoring upper and lower case."""
+    """Skills named in the resume (canonical name or alias). Whole words, case-insensitive."""
     text = resume_text or ''
     found = []
     for skill in skills:
-        pattern = r'(?<!\w)' + re.escape(skill) + r'(?!\w)'
-        if re.search(pattern, text, re.IGNORECASE):
-            found.append(skill)
+        terms = [skill] + [a for a in skill_aliases(skill) if a.lower() != skill.lower()]
+        for term in terms:
+            pattern = r'(?<!\w)' + re.escape(term) + r'(?!\w)'
+            if re.search(pattern, text, re.IGNORECASE):
+                found.append(skill)
+                break
     return found
 
 

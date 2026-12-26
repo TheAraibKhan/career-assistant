@@ -6,9 +6,18 @@
 
 {% block content %}
 <div class="page-header">
-  <div>
-    <h1>Account</h1>
-    <p>Update your name and profile, change your password, export your data, or delete your account.</p>
+  <div class="profile-header-identity">
+    <div class="profile-avatar" aria-hidden="true">
+      {% if user.profile_image_path %}
+        <img id="avatar-preview-img" src="{{ url_for('auth.avatar', user_id=user.id) }}" alt="{{ user.full_name or 'Profile photo' }}">
+      {% else %}
+        <span id="avatar-preview-initials">{{ (user.full_name or user.email or 'U')[:1]|upper }}</span>
+      {% endif %}
+    </div>
+    <div>
+      <h1>Account</h1>
+      <p>Update your name and profile, change your password, export your data, or delete your account.</p>
+    </div>
   </div>
   <div class="page-actions">
     <a href="{{ url_for('career_ai.dashboard') }}" class="btn btn-secondary btn-sm">Open my next step</a>
@@ -54,7 +63,7 @@
           <textarea id="bio" name="bio" class="form-textarea" style="min-height:80px;" placeholder="Brief note about your background, degree, or target timeline...">{{ user.bio or '' }}</textarea>
         </div>
         <div class="form-group">
-          <label class="form-label" for="profile_image">Profile photo (PNG, JPG, WEBP)</label>
+          <label class="form-label" for="profile_image">Profile photo (PNG, JPG, WEBP, max 3 MB)</label>
           <input type="file" id="profile_image" name="profile_image" class="form-input" accept=".png,.jpg,.jpeg,.webp">
         </div>
         <button type="submit" class="btn btn-primary">Save profile changes</button>
@@ -131,6 +140,25 @@
 {% block scripts %}
 <script>
 document.addEventListener('DOMContentLoaded', function() {
+  var photoInput = document.getElementById('profile_image');
+  if (photoInput) {
+    photoInput.addEventListener('change', function() {
+      var file = photoInput.files && photoInput.files[0];
+      if (!file || !file.type || file.type.indexOf('image/') !== 0) return;
+      var reader = new FileReader();
+      reader.onload = function(ev) {
+        var box = document.querySelector('.profile-avatar');
+        if (!box) return;
+        while (box.firstChild) box.removeChild(box.firstChild);
+        var img = document.createElement('img');
+        img.src = ev.target.result;
+        img.alt = 'Selected profile photo';
+        box.appendChild(img);
+      };
+      reader.readAsDataURL(file);
+    });
+  }
+
   document.getElementById('delete-account-btn').addEventListener('click', async function() {
     const input = window.prompt('This permanently deletes your account, resume drafts, and progress. Type DELETE to confirm:');
     if (input !== 'DELETE') {

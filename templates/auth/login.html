@@ -1,69 +1,119 @@
 {% extends 'base.html' %}
 
 {% block title %}Sign in — Career Assistant{% endblock %}
+{% block body_class %} folio-canvas{% endblock %}
 
 {% block content %}
-<section class="auth-section" aria-labelledby="auth-heading">
-  <div class="container">
-    <div class="auth-desk">
-      <div class="auth-stack">
-        <div class="auth-sheet-back" aria-hidden="true"></div>
-        <div class="auth-sheet">
-          <div class="auth-sheet-head">
-            <h1 id="auth-heading">Sign in</h1>
-            <p>Return to your next step and your resume checks.</p>
+<section class="folio-stage" aria-labelledby="auth-heading">
+  <div class="desk-frame">
+    <span class="crop tl" aria-hidden="true"></span>
+    <span class="crop tr" aria-hidden="true"></span>
+    <span class="crop bl" aria-hidden="true"></span>
+    <span class="crop br" aria-hidden="true"></span>
+
+    <div class="folio-desk" data-folio-desk>
+      <div class="folio-stack" data-folio-stack>
+        <div class="folder-back" data-folio-back aria-hidden="true">
+          <span class="folder-tab">Returning</span>
+        </div>
+        <div class="sheet-mid" data-folio-mid aria-hidden="true"></div>
+
+        <svg class="paperclip" width="26" height="54" fill="none" viewBox="0 0 28 58" aria-hidden="true">
+          <path d="M9 18 V44 A6 6 0 0 0 21 44 V11 A8 8 0 0 0 5 11 V39 A4 4 0 0 0 13 39 V17"/>
+        </svg>
+
+        <div class="folio-front">
+          <div class="folio-bar">
+            <span class="folio-bar-label">Student account</span>
+            <nav class="seg-switch" aria-label="Account mode" data-mode="login">
+              <span class="seg-pill" aria-hidden="true"></span>
+              <a class="seg-btn" href="{{ url_for('auth.register') }}">Sign up</a>
+              <a class="seg-btn is-active" href="{{ url_for('auth.login') }}" aria-current="page">Sign in</a>
+            </nav>
           </div>
 
-          {% with messages = get_flashed_messages(with_categories=true) %}
-            {% if messages %}
-              {% for category, msg in messages %}
-                <div class="flash-alert{% if category == 'success' %} flash-alert-success{% endif %}" role="alert">{{ msg }}</div>
-              {% endfor %}
-            {% endif %}
-          {% endwith %}
-
-          {% if error %}
-            <div class="flash-alert" role="alert">{{ error }}</div>
-          {% endif %}
-
-      <form method="POST" action="{{ url_for('auth.login') }}" class="form-stack">
-        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-        {% if next_url %}
-              <input type="hidden" name="next" value="{{ next_url }}">
-            {% endif %}
-
-            <div class="form-group">
-              <label class="form-label" for="email">Email address</label>
-              <input
-                type="email"
-                id="email"
-                name="email"
-                class="form-input"
-                required
-                autocomplete="email"
-                value="{{ email or '' }}"
-                placeholder="you@example.com"
-              >
+          <div class="folio-inner">
+            <div class="folio-head">
+              <div class="folio-head-row">
+                <h1 id="auth-heading">Sign in</h1>
+                <span class="hand-badge">
+                  <span class="hand-text">welcome back</span>
+                  <svg class="hand-svg" width="82" height="8" fill="none" viewBox="0 0 84 8" aria-hidden="true"><path d="M2 6 Q 42 1, 82 5"/></svg>
+                </span>
+              </div>
+              <p class="folio-sub">Return to your latest resume score and weekly plan.</p>
             </div>
 
-            <div class="form-group">
-              <label class="form-label" for="password">Password</label>
-              <input
-                type="password"
-                id="password"
-                name="password"
-                class="form-input"
-                required
-                autocomplete="current-password"
-                placeholder="Enter your password"
-              >
+            {% with messages = get_flashed_messages(with_categories=true) %}
+              {% if messages %}
+                {% for category, msg in messages %}
+                  <div class="flash-alert{% if category == 'success' %} flash-alert-success{% endif %}" role="alert">{{ msg }}</div>
+                {% endfor %}
+              {% endif %}
+            {% endwith %}
+
+            {% if error %}
+              <div class="flash-alert" role="alert">{{ error }}</div>
+            {% endif %}
+
+            <form method="POST" action="{{ url_for('auth.login') }}" class="folio-form">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              {% if next_url %}
+                <input type="hidden" name="next" value="{{ next_url }}">
+              {% endif %}
+
+              <div class="folio-field">
+                <div class="folio-field-top">
+                  <label class="folio-label" for="email">Email address</label>
+                  <span class="field-note" id="note-email">valid email</span>
+                </div>
+                <div class="folio-input-shell">
+                  <input
+                    type="email"
+                    id="email"
+                    name="email"
+                    class="folio-input"
+                    required
+                    autocomplete="email"
+                    value="{{ email or '' }}"
+                    placeholder="you@example.com"
+                    data-validate-email="note-email"
+                  >
+                  <svg class="field-check" width="18" height="18" fill="none" viewBox="0 0 20 20" aria-hidden="true"><path d="M4 10.5 L8.2 14.5 L16 6"/></svg>
+                </div>
+              </div>
+
+              <div class="folio-field">
+                <div class="folio-field-top">
+                  <label class="folio-label" for="password">Password</label>
+                  <a href="{{ url_for('auth.forgot_password') }}" class="form-label-link">Forgot password?</a>
+                </div>
+                <div class="folio-input-shell">
+                  <input
+                    type="password"
+                    id="password"
+                    name="password"
+                    class="folio-input"
+                    required
+                    autocomplete="current-password"
+                    placeholder="Enter your password"
+                  >
+                  <button type="button" class="pw-btn" data-pw-toggle="password" aria-label="Show password">
+                    <svg width="18" height="18" fill="none" viewBox="0 0 24 24" aria-hidden="true"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7-11-7-11-7z"/><circle cx="12" cy="12" r="3"/></svg>
+                  </button>
+                </div>
+              </div>
+
+              <button type="submit" class="folio-submit">
+                <span>Sign in</span>
+                <svg width="17" height="17" fill="none" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+              </button>
+            </form>
+
+            <div class="folio-foot">
+              <span>New to Career Assistant?</span>
+              <a href="{{ url_for('auth.register') }}">Create an account</a>
             </div>
-
-            <button type="submit" class="btn btn-primary btn-block">Sign in</button>
-          </form>
-
-          <div class="auth-footer-note">
-            New to Career Assistant? <a href="{{ url_for('auth.register') }}">Create an account</a>
           </div>
         </div>
       </div>

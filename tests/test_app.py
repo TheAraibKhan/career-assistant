@@ -104,13 +104,13 @@ def test_registration_rejects_weak_password(client):
 
 def test_login_and_logout(client):
     register_user(client, 'login@example.com', 'Password123!', 'Login Student')
-    client.get('/auth/logout')
+    client.post('/auth/logout')
     bad = client.post('/auth/login', data={'email': 'login@example.com', 'password': 'wrong-pass'})
     assert bad.status_code == 200
     ok = client.post('/auth/login', data={'email': 'login@example.com', 'password': 'Password123!'})
     assert ok.status_code == 302
     assert client.get('/app').status_code == 200
-    client.get('/auth/logout')
+    client.post('/auth/logout')
     assert client.get('/app').status_code == 302
 
 
@@ -248,10 +248,10 @@ def test_signed_in_pages_load_and_user_isolation(app, client):
         'confirm_password': 'NewPassword456!',
     }, follow_redirects=True)
     assert pw_ch.status_code == 200 and b'Password updated successfully' in pw_ch.data
-    client.get('/auth/logout')
+    client.post('/auth/logout')
     relogin = client.post('/auth/login', data={'email': 'usera@example.com', 'password': 'NewPassword456!'}, follow_redirects=False)
     assert relogin.status_code == 302
-    client.get('/auth/logout')
+    client.post('/auth/logout')
 
 
 def test_docx_resume_upload_via_resume_check(client):
@@ -320,7 +320,7 @@ def test_one_user_cannot_see_or_tick_another_users_tasks(app, client):
     client.get('/app/gaps')
     codes = _task_codes(app, owner)
     assert codes, 'owner should have tasks after visiting Gaps'
-    client.get('/auth/logout')
+    client.post('/auth/logout')
 
     register_user(client, 'other@example.com', 'Password123!', 'Other Student')
     plan_html = client.get('/app/plan').get_data(as_text=True)

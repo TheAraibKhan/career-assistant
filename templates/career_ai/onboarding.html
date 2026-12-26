@@ -3,6 +3,7 @@
 {% block title %}Career Profile Setup — Career Assistant{% endblock %}
 
 {% block content %}
+<div class="page-body">
 <div class="page-header">
   <div>
     <h1>Career Profile Setup</h1>
@@ -13,46 +14,68 @@
   </div>
 </div>
 
-<div class="container-narrow" style="padding:0;">
-  <div class="card">
-    <form id="onboarding-form">
-      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+<div class="panel rise">
+  <form id="onboarding-form" class="setup-stack">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
 
-      <div class="form-group">
-        <label class="form-label">Job you are aiming for</label>
-        <div class="checkbox-grid">
-          {% for role in roles %}
-            <label class="check-chip">
-              <input type="radio" name="guide_role" value="{{ role.id }}" {% if snap.role_id == role.id %}checked{% endif %} required>
-              <span>{{ role.name }}</span>
-            </label>
-          {% endfor %}
+    <div class="setup-step">
+      <div class="setup-step-head">
+        <span class="tile-num">1</span>
+        <div>
+          <label class="form-label">Job you are aiming for</label>
+          <p class="form-hint">Pick the track that best matches the roles you plan to apply for.</p>
         </div>
       </div>
+      <div class="role-picker-grid">
+        {% for role in roles %}
+          <label class="role-pick-card">
+            <input type="radio" name="guide_role" value="{{ role.id }}" {% if snap.role_id == role.id %}checked{% endif %} required>
+            <span class="role-pick-body">
+              <strong class="role-pick-name">{{ role.name }}</strong>
+              <span class="role-pick-skills">{{ role.skills|join(' · ') }}</span>
+            </span>
+          </label>
+        {% endfor %}
+      </div>
+    </div>
 
-      <div class="form-group">
-        <label class="form-label">Skills you already have</label>
-        <div class="form-hint">Tick only skills you can use now. Naming a skill in your resume does not tick it here.</div>
-        <div class="checkbox-grid">
-          {% for skill in all_skills %}
-            <label class="check-chip">
-              <input type="checkbox" name="guide_skills" value="{{ skill }}" {% if skill in snap.ticked_skills %}checked{% endif %}>
-              <span>{{ skill }}</span>
-            </label>
-          {% endfor %}
+    <div class="setup-step">
+      <div class="setup-step-head">
+        <span class="tile-num">2</span>
+        <div>
+          <label class="form-label">Skills you already have</label>
+          <p class="form-hint">Tick only skills you can use now. Naming a skill in your resume does not tick it here.</p>
         </div>
       </div>
+      <div class="checkbox-grid">
+        {% for skill in all_skills %}
+          <label class="check-chip">
+            <input type="checkbox" name="guide_skills" value="{{ skill }}" {% if skill in snap.ticked_skills %}checked{% endif %}>
+            <span>{{ skill }}</span>
+          </label>
+        {% endfor %}
+      </div>
+    </div>
 
-      <div class="form-group" style="max-width:260px;">
-        <label class="form-label" for="hours_per_week">Hours you can study each week</label>
+    <div class="setup-step">
+      <div class="setup-step-head">
+        <span class="tile-num">3</span>
+        <div>
+          <label class="form-label" for="hours_per_week">Hours you can study each week</label>
+          <p class="form-hint">A whole number from 1 to 40. Under 5 shows 2 tasks a week, 5 to 10 shows 3, over 10 shows 5.</p>
+        </div>
+      </div>
+      <div style="max-width:260px;">
         <input type="number" id="hours_per_week" name="hours_per_week" class="form-input" min="1" max="40" step="1" required value="{{ snap.hours_per_week or '' }}" placeholder="For example, 6">
-        <div class="form-hint">A whole number from 1 to 40.</div>
       </div>
+    </div>
 
-      <div id="onboarding-status" style="display:none;margin-bottom:12px;"></div>
-      <button type="submit" id="onboarding-submit" class="btn btn-primary">Save profile</button>
-    </form>
-  </div>
+    <div id="onboarding-status" style="display:none;margin-bottom:12px;"></div>
+    <div class="setup-actions">
+      <button type="submit" id="onboarding-submit" class="btn btn-primary btn-lg">Save profile</button>
+    </div>
+  </form>
+</div>
 </div>
 {% endblock %}
 
@@ -66,7 +89,6 @@
     btn.disabled = true;
     btn.textContent = 'Saving...';
 
-    // FormData is sent as-is (the browser sets the multipart type), so the server reads request.form.
     const body = new FormData();
     const pick = (name) => document.querySelector('input[name="' + name + '"]:checked');
     body.append('guide_role', (pick('guide_role') || {}).value || '');

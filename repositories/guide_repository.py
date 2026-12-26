@@ -87,16 +87,35 @@ def set_task_done(uid, code, done, now):
 
 
 def get_latest_resume(uid):
-    """The newest resume check for a user (text and score), or None."""
+    """The newest resume check for a user (text, score, cached parts), or None."""
     row = get_db().execute(
-        '''SELECT resume_text, ats_score, created_at FROM quick_analyses
+        '''SELECT resume_text, ats_score, score_parts_json, skills_found, target_role, created_at
+           FROM quick_analyses
            WHERE user_id = ? ORDER BY created_at DESC, id DESC LIMIT 1''',
         (str(uid),)
     ).fetchone()
     if row is None:
         return None
-    return {'resume_text': row['resume_text'] or '', 'ats_score': row['ats_score'] or 0,
-            'created_at': row['created_at']}
+    parts = None
+    if row['score_parts_json']:
+        try:
+            parts = json.loads(row['score_parts_json'])
+        except Exception:
+            parts = None
+    skills = []
+    if row['skills_found']:
+        try:
+            skills = json.loads(row['skills_found'])
+        except Exception:
+            skills = []
+    return {
+        'resume_text': row['resume_text'] or '',
+        'ats_score': row['ats_score'] or 0,
+        'score_parts': parts,
+        'skills_found': skills,
+        'target_role': row['target_role'] or '',
+        'created_at': row['created_at'],
+    }
 
 
 def get_recent_scores(uid, limit=5):

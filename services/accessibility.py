@@ -1,8 +1,14 @@
 """Accessibility and GDPR compliance service."""
 import json
-from datetime import datetime
+import os
+from datetime import datetime, timezone
+from flask import current_app
 from database.db import get_db
 from services.auth_service import lock_account_password_hash
+
+
+def _now_iso():
+    return datetime.now(timezone.utc).isoformat()
 
 
 class AccessibilityManager:
@@ -12,22 +18,22 @@ class AccessibilityManager:
         'perceivable': {
             'text_alternatives': 'All images have alt text and descriptions',
             'distinguishable': 'Text has sufficient contrast (4.5:1 for normal text)',
-            'readable': 'Text is readable without needing to activate assistive tech'
+            'readable': 'Text is readable without needing to activate assistive tech',
         },
         'operable': {
             'keyboard_accessible': 'All functionality available via keyboard',
             'navigation': 'Clear navigation and skip links',
-            'seizure_prevention': 'No content flashes more than 3 times/second'
+            'seizure_prevention': 'No content flashes more than 3 times/second',
         },
         'understandable': {
             'readable_text': 'Text is written clearly and simply',
             'predictable': 'Pages operate predictably',
-            'input_assistance': 'Users get help with errors'
+            'input_assistance': 'Users get help with errors',
         },
         'robust': {
             'compatibility': 'Works with assistive technologies',
-            'markup': 'Valid HTML and proper semantic structure'
-        }
+            'markup': 'Valid HTML and proper semantic structure',
+        },
     }
 
     @staticmethod
@@ -40,7 +46,7 @@ class AccessibilityManager:
             'dark_mode': {'status': 'implemented', 'details': 'Full dark mode support'},
             'focus_management': {'status': 'implemented', 'details': 'Clear focus indicators throughout'},
             'error_messages': {'status': 'implemented', 'details': 'Clear, accessible error messages'},
-            'form_labels': {'status': 'implemented', 'details': 'Proper label associations'}
+            'form_labels': {'status': 'implemented', 'details': 'Proper label associations'},
         }
 
     @staticmethod
@@ -49,7 +55,7 @@ class AccessibilityManager:
         db.execute(
             '''INSERT INTO accessibility_usage (user_id, feature_used, assistive_tech, timestamp)
                VALUES (?, ?, ?, ?)''',
-            (str(user_id), feature_used, assistive_tech, datetime.utcnow().isoformat())
+            (str(user_id), feature_used, assistive_tech, _now_iso())
         )
         db.commit()
 
@@ -63,41 +69,33 @@ class GDPRCompliance:
         db = get_db()
         uid = str(user_id)
         user_data = {
-            'export_date': datetime.utcnow().isoformat(),
+            'export_date': _now_iso(),
             'account': None,
-            'submissions': [],
             'profile': None,
             'student_profile': None,
             'quick_analyses': [],
             'resume_health': None,
             'resume_drafts': [],
-            'chat_history': [],
-            'preferences': None,
-            'achievements': [],
             'goals': [],
-            'actions': [],
-            'learning_path': [],
             'feedback': [],
             'guide_profile': None,
             'guide_tasks': [],
         }
 
         try:
-            u = db.execute('SELECT id, email, full_name, bio, career_interest, experience_level, tier, created_at FROM users WHERE id = ?', (user_id,)).fetchone()
+            u = db.execute(
+                'SELECT id, email, full_name, bio, career_interest, experience_level, tier, created_at FROM users WHERE id = ?',
+                (user_id,)
+            ).fetchone()
             if u:
                 user_data['account'] = dict(u)
         except Exception:
             pass
 
         for key, sql in [
-            ('submissions', 'SELECT * FROM submissions WHERE user_id = ?'),
             ('quick_analyses', 'SELECT * FROM quick_analyses WHERE user_id = ?'),
             ('resume_drafts', 'SELECT id, title, template_id, updated_at FROM resume_drafts WHERE user_id = ?'),
-            ('chat_history', 'SELECT * FROM chat_history WHERE user_id = ?'),
-            ('achievements', 'SELECT * FROM user_achievements WHERE user_id = ?'),
             ('goals', 'SELECT * FROM user_goals WHERE user_id = ?'),
-            ('actions', 'SELECT * FROM action_plans WHERE user_id = ?'),
-            ('learning_path', 'SELECT * FROM learning_paths WHERE user_id = ?'),
             ('feedback', 'SELECT * FROM user_feedback WHERE user_id = ?'),
             ('guide_tasks', 'SELECT * FROM guide_tasks WHERE user_id = ?'),
         ]:
@@ -110,7 +108,6 @@ class GDPRCompliance:
             ('profile', 'SELECT * FROM user_profiles WHERE user_id = ?'),
             ('student_profile', 'SELECT * FROM student_profiles WHERE user_id = ?'),
             ('resume_health', 'SELECT * FROM resume_health WHERE user_id = ?'),
-            ('preferences', 'SELECT * FROM user_preferences WHERE user_id = ?'),
             ('guide_profile', 'SELECT * FROM guide_profiles WHERE user_id = ?'),
         ]:
             try:
@@ -124,59 +121,37 @@ class GDPRCompliance:
 
     @staticmethod
     def delete_user_data(user_id):
-        """Delete all personal user data across every user-owned table and deactivate account."""
+        """Delete all personal user data across every user-owned table, remove avatar file, and deactivate account."""
         db = get_db()
         uid = str(user_id)
 
-        # Delete child goal_milestones via goal_id (goal_milestones has no user_id column)
+        # Remove uploaded profile photo from disk if present
         try:
-            goal_ids = [r['id'] for r in db.execute('SELECT id FROM user_goals WHERE user_id = ?', (uid,)).fetchall()]
-            for gid in goal_ids:
-                db.execute('DELETE FROM goal_milestones WHERE goal_id = ?', (gid,))
+            row = db.execute('SELECT profile_image_path FROM users WHERE id = ?', (int(user_id),)).fetchone()
+            if row and row['profile_image_path']:
+                upload_dir = current_app.config.get('PROFILE_UPLOAD_FOLDER') or os.path.join(
+                    current_app.root_path, 'uploads', 'profile_images'
+                )
+                img_file = os.path.join(upload_dir, os.path.basename(row['profile_image_path']))
+                if os.path.isfile(img_file):
+                    os.remove(img_file)
         except Exception:
             pass
 
         tables_to_clear = [
-            'submissions',
             'quick_analyses',
             'resume_drafts',
-            'chat_history',
-            'chatbot_analytics',
             'user_stats',
-            'activity_log',
-            'task_completion',
             'skill_progress',
-            'user_project_progress',
-            'user_journey_progress',
-            'user_roadmap_step_progress',
-            'user_interactions',
             'onboarding_progress',
-            'user_preferences',
-            'user_achievements',
             'user_goals',
             'subscriptions',
-            'notification_queue',
-            'career_timeline',
             'resume_health',
-            'resume_sections',
             'skill_gap_analysis',
             'confidence_index',
-            'weekly_checkins',
-            'decision_support',
-            'career_milestones',
-            'application_readiness',
             'gdpr_consent_log',
             'student_profiles',
-            'learning_paths',
-            'resume_evolution_plans',
-            'action_plans',
-            'guidance_sessions',
             'user_profiles',
-            'user_roadmap',
-            'user_insights',
-            'data_sync_log',
-            'usage_tracking_daily',
-            'usage_tracking_monthly',
             'user_feedback',
             'accessibility_usage',
             'guide_profiles',
@@ -189,15 +164,16 @@ class GDPRCompliance:
             except Exception:
                 pass
 
-        # Anonymize and lock user account while respecting password_hash NOT NULL
         try:
-            now = datetime.utcnow().isoformat()
+            now = _now_iso()
+            ts = int(datetime.now(timezone.utc).timestamp())
             db.execute(
                 '''UPDATE users
                    SET email = ?, password_hash = ?, full_name = 'Deleted User',
-                       bio = '', career_interest = '', is_active = 0, updated_at = ?
+                       bio = '', career_interest = '', profile_image_path = NULL,
+                       is_active = 0, updated_at = ?
                    WHERE id = ?''',
-                (f'deleted_{user_id}_{int(datetime.utcnow().timestamp())}@invalid.local',
+                (f'deleted_{user_id}_{ts}@invalid.local',
                  lock_account_password_hash(), now, int(user_id))
             )
             db.commit()
@@ -209,7 +185,7 @@ class GDPRCompliance:
     @staticmethod
     def log_consent(user_id, consent_type, version='1.0'):
         db = get_db()
-        now = datetime.utcnow().isoformat()
+        now = _now_iso()
         db.execute(
             '''INSERT INTO gdpr_consent_log (user_id, consent_type, version, agreed_at)
                VALUES (?, ?, ?, ?)
@@ -229,7 +205,7 @@ class ConsentManager:
         'marketing_emails': 'Marketing Emails - Receive updates about new features',
         'analytics': 'Analytics - Help us improve by tracking usage',
         'cookies': 'Cookies - Improve your experience with preferences',
-        'data_processing': 'Data Processing - We process data as described'
+        'data_processing': 'Data Processing - We process data as described',
     }
 
     @staticmethod
@@ -246,7 +222,7 @@ class ConsentManager:
     @staticmethod
     def update_consents(user_id, consents_dict):
         db = get_db()
-        now = datetime.utcnow().isoformat()
+        now = _now_iso()
         for consent_type, is_agreed in consents_dict.items():
             if consent_type not in ConsentManager.CONSENT_TYPES:
                 continue
